@@ -41,11 +41,25 @@ class RealtimeDatabaseService {
     await _classesRef.child(id).remove();
   }
 
-  Future<void> seedDummyData() async {
+  Future<void> seedDummyData({bool force = false}) async {
     final snapshot = await _classesRef.get();
-    if (snapshot.exists) return;
+    final rawValue = snapshot.value;
+
+    final existingKeys = <String>{};
+    if (rawValue is Map) {
+      for (final entry in rawValue.values) {
+        if (entry is Map) {
+          final data = Map<String, dynamic>.from(entry);
+          existingKeys.add(
+            '${data['subjectCode'] ?? ''}_${data['dayOfWeek'] ?? ''}_${data['startTime'] ?? ''}',
+          );
+        }
+      }
+    }
 
     for (final item in DummyData.classes) {
+      final key = '${item.subjectCode}_${item.dayOfWeek}_${item.startTime}';
+      if (!force && existingKeys.contains(key)) continue;
       await _classesRef.push().set(item.toMap());
     }
   }

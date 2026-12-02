@@ -136,13 +136,24 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Seed Dummy Classes to Realtime Database',
             icon: const Icon(Icons.cloud_upload),
             onPressed: () async {
-              await _databaseService.seedDummyData();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Seeded classes to Realtime Database.'),
-                  ),
-                );
+              try {
+                await _databaseService.seedDummyData();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Seeded classes to Realtime Database.'),
+                    ),
+                  );
+                }
+              } catch (e) {
+                debugPrint('Seed error: $e');
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to seed classes: $e'),
+                    ),
+                  );
+                }
               }
             },
           ),
