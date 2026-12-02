@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/class_schedule.dart';
 import '../models/realtime_database_service.dart';
@@ -5,8 +6,46 @@ import '../widgets/schedule_card.dart';
 import 'class_form_screen.dart';
 import 'timetable_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final RealtimeDatabaseService _databaseService = RealtimeDatabaseService();
+  late final Stream<List<ClassSchedule>> _classesStream;
+  StreamSubscription<List<ClassSchedule>>? _classesSubscription;
+  List<ClassSchedule> _latestClasses = [];
+
+  Timer? _reminderTimer;
+  final Set<String> _notifiedClassKeys = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _classesStream = _databaseService.getClassesStream();
+    _classesSubscription = _classesStream.listen((classes) {
+      _latestClasses = classes;
+      _checkUpcomingClasses();
+    });
+    _startReminderWatcher();
+  }
+
+  @override
+  void dispose() {
+    _reminderTimer?.cancel();
+    _classesSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _startReminderWatcher() {
+    _checkUpcomingClasses();
+    _reminderTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      _checkUpcomingClasses();
+    });
+  }
 
   String _getCurrentDayName() {
     const days = [
@@ -19,6 +58,44 @@ class HomeScreen extends StatelessWidget {
       'Sunday',
     ];
     return days[DateTime.now().weekday - 1];
+  }
+
+  DateTime? _parseTodayStartTime(String formatted, DateTime now) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false)
+        .firstMatch(formatted.trim());
+    if (match == null) return null;
+
+    var hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final period = match.group(3)!.toUpperCase();
+
+    if (period == 'PM' && hour != 12) hour += 12;
+    if (period == 'AM' && hour == 12) hour = 0;
+
+    return DateTime(now.year, now.month, now.day, hour, minute);
+  }
+
+  void _checkUpcomingClasses() {
+    if (!mounted) return;
+    final now = DateTime.now();
+    final todayName = _getCurrentDayName();
+
+    for (final item in _latestClasses) {
+      if (item.dayOfWeek != todayName) continue;
+      final startDt = _parseTodayStartTime(item.startTime, now);
+      if (startDt == null) continue;
+
+      final diffMinutes = startDt.difference(now).inMinutes;
+      final alertKey = '${item.id}_${item.startTime}';
+
+      if (diffMinutes >= 0 &&
+          diffMinutes <= 10 &&
+          !_notifiedClassKeys.contains(alertKey)) {
+        _notifiedClassKeys.add(alertKey);
+        _showReminderDialog(context, item);
+        break;
+      }
+    }
   }
 
   void _showReminderDialog(BuildContext context, ClassSchedule item) {
@@ -45,7 +122,6 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final databaseService = RealtimeDatabaseService();
     final today = _getCurrentDayName();
 
     return Scaffold(
@@ -56,7 +132,7 @@ class HomeScreen extends StatelessWidget {
             tooltip: 'Seed Dummy Classes to Realtime Database',
             icon: const Icon(Icons.cloud_upload),
             onPressed: () async {
-              await databaseService.seedDummyData();
+              await _databaseService.seedDummyData();
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -79,7 +155,7 @@ class HomeScreen extends StatelessWidget {
         label: const Text('Add Class Schedule'),
       ),
       body: StreamBuilder<List<ClassSchedule>>(
-        stream: databaseService.getClassesStream(),
+        stream: _classesStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
