@@ -77,6 +77,38 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     if (mounted) Navigator.pop(context);
   }
 
+  TimeOfDay _parseTime(String formatted) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false)
+        .firstMatch(formatted.trim());
+    if (match == null) return const TimeOfDay(hour: 8, minute: 0);
+    var hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final period = match.group(3)!.toUpperCase();
+    if (period == 'PM' && hour != 12) hour += 12;
+    if (period == 'AM' && hour == 12) hour = 0;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  String _formatTime(TimeOfDay time) {
+    final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
+    final hourStr = hour.toString().padLeft(2, '0');
+    final minuteStr = time.minute.toString().padLeft(2, '0');
+    final period = time.period == DayPeriod.am ? 'AM' : 'PM';
+    return '$hourStr:$minuteStr $period';
+  }
+
+  Future<void> _pickTime(TextEditingController controller) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _parseTime(controller.text),
+    );
+    if (picked != null) {
+      setState(() {
+        controller.text = _formatTime(picked);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.existingClass != null;
@@ -123,14 +155,17 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                 },
               ),
               const SizedBox(height: 12),
-              Row(
+            Row(
                 children: [
                   Expanded(
                     child: TextFormField(
                       controller: _startController,
+                      readOnly: true,
+                      onTap: () => _pickTime(_startController),
                       decoration: const InputDecoration(
                         labelText: 'Start Time',
                         border: OutlineInputBorder(),
+                        suffixIcon: Icon(Icons.access_time),
                       ),
                       validator: (v) =>
                           v == null || v.isEmpty ? 'Required' : null,
@@ -140,9 +175,12 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _endController,
+                      readOnly: true,
+                      onTap: () => _pickTime(_endController),
                       decoration: const InputDecoration(
                         labelText: 'End Time',
                         border: OutlineInputBorder(),
+                        suffixIcon: Icon(Icons.access_time),
                       ),
                       validator: (v) =>
                           v == null || v.isEmpty ? 'Required' : null,
