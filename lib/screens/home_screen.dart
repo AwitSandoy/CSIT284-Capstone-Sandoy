@@ -101,21 +101,25 @@ class _HomeScreenState extends State<HomeScreen> {
   void _showReminderDialog(BuildContext context, ClassSchedule item) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.notifications_active),
-        title: const Text('10-Minute Class Reminder'),
-        content: Text(
-          'Upcoming class in 10 minutes:\n\n'
-          '${item.subjectCode}: ${item.subjectName}\n'
-          'Time: ${item.startTime} - ${item.endTime}\n'
-          'Room: ${item.room}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Dismiss'),
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          icon: const Icon(Icons.notifications_active),
+          title: const Text('10-Minute Class Reminder'),
+          content: Text(
+            'Upcoming class in 10 minutes:\n\n'
+            '${item.subjectCode}: ${item.subjectName}\n'
+            'Time: ${item.startTime} - ${item.endTime}\n'
+            'Room: ${item.room}',
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Dismiss Reminder'),
+            ),
+          ],
+        ),
       ),
     );
   }
