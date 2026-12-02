@@ -205,7 +205,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                   FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z.]')),
                 ],
                 decoration: const InputDecoration(
-                  labelText: 'Instructor\'s Name (e.g., AlbertEspinozaJr.)',
+                  labelText: 'Instructor\'s Name (e.g., Albert Espinoza Jr.)',
                   border: OutlineInputBorder(),
                 ),
                 validator: (v) {
