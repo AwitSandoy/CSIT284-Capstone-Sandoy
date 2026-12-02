@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/class_schedule.dart';
 import '../models/realtime_database_service.dart';
 
@@ -155,7 +156,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                 },
               ),
               const SizedBox(height: 12),
-            Row(
+              Row(
                 children: [
                   Expanded(
                     child: TextFormField(
@@ -200,11 +201,21 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _instructorController,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z.]')),
+                ],
                 decoration: const InputDecoration(
-                  labelText: 'Instructor\'s Name (e.g., Sir. Albert Espinoza)',
+                  labelText: 'Instructor\'s Name (e.g., AlbertEspinozaJr.)',
                   border: OutlineInputBorder(),
                 ),
-                validator: (v) => v == null || v.isEmpty ? 'Required' : null,
+                validator: (v) {
+                  final value = v?.trim() ?? '';
+                  if (value.isEmpty) return 'Required';
+                  if (!RegExp(r'^[a-zA-Z.]+$').hasMatch(value)) {
+                    return 'Only letters and dots (.) are allowed';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 20),
               FilledButton.icon(
