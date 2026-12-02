@@ -22,6 +22,8 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   late final TextEditingController _roomController;
   late final TextEditingController _instructorController;
   String _selectedDay = 'Monday';
+  bool _highlightDuplicateFields = false;
+  bool _isSaving = false;
 
   final List<String> _days = [
     'Monday',
@@ -45,10 +47,39 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     if (item != null && _days.contains(item.dayOfWeek)) {
       _selectedDay = item.dayOfWeek;
     }
+
+    for (final controller in [
+      _codeController,
+      _nameController,
+      _startController,
+      _endController,
+      _roomController,
+      _instructorController,
+    ]) {
+      controller.addListener(_clearDuplicateHighlight);
+    }
+  }
+
+  void _clearDuplicateHighlight() {
+    if (_highlightDuplicateFields && mounted) {
+      setState(() {
+        _highlightDuplicateFields = false;
+      });
+    }
   }
 
   @override
   void dispose() {
+    for (final controller in [
+      _codeController,
+      _nameController,
+      _startController,
+      _endController,
+      _roomController,
+      _instructorController,
+    ]) {
+      controller.removeListener(_clearDuplicateHighlight);
+    }
     _codeController.dispose();
     _nameController.dispose();
     _startController.dispose();
@@ -58,8 +89,64 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     super.dispose();
   }
 
+  bool _isExactDuplicate(ClassSchedule candidate, List<ClassSchedule> existing) {
+    String norm(String s) => s.trim().toLowerCase();
+
+    for (final item in existing) {
+      if (widget.existingClass != null && item.id == widget.existingClass!.id) {
+        continue;
+      }
+      final sameSchedule = norm(item.subjectCode) == norm(candidate.subjectCode) &&
+          norm(item.subjectName) == norm(candidate.subjectName) &&
+          norm(item.dayOfWeek) == norm(candidate.dayOfWeek) &&
+          norm(item.startTime) == norm(candidate.startTime) &&
+          norm(item.endTime) == norm(candidate.endTime) &&
+          norm(item.room) == norm(candidate.room) &&
+          norm(item.instructor) == norm(candidate.instructor);
+      if (sameSchedule) return true;
+    }
+    return false;
+  }
+
+  Future<void> _showDuplicateDialog() async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          icon: const Icon(Icons.warning_amber_rounded),
+          title: Row(
+            children: [
+              const Expanded(child: Text('Duplicate Class Schedule')),
+              IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ],
+          ),
+          content: const Text(
+            'This class schedule already exists. Please enter a different one.',
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _highlightDuplicateFields = true;
+    });
+  }
+
   Future<void> _saveClass() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _highlightDuplicateFields = false;
+      _isSaving = true;
+    });
+
     final schedule = ClassSchedule(
       id: widget.existingClass?.id ?? '',
       subjectCode: _codeController.text.trim(),
@@ -70,12 +157,53 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       room: _roomController.text.trim(),
       instructor: _instructorController.text.trim(),
     );
-    if (widget.existingClass == null) {
-      await _databaseService.addClass(schedule);
-    } else {
-      await _databaseService.updateClass(schedule);
+
+    try {
+      if (widget.existingClass == null) {
+        final currentClasses = await _databaseService.getClassesStream().first;
+        if (_isExactDuplicate(schedule, currentClasses)) {
+          if (mounted) {
+            await _showDuplicateDialog();
+          }
+          return;
+        }
+        await _databaseService.addClass(schedule);
+      } else {
+        await _databaseService.updateClass(schedule);
+      }
+
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
     }
-    if (mounted) Navigator.pop(context);
+  }
+
+  InputDecoration _fieldDecoration({
+    required String labelText,
+    Widget? suffixIcon,
+  }) {
+    final redBorder = OutlineInputBorder(
+      borderSide: const BorderSide(color: Colors.red, width: 2),
+      borderRadius: BorderRadius.circular(4),
+    );
+    return InputDecoration(
+      labelText: labelText,
+      suffixIcon: suffixIcon,
+      border: const OutlineInputBorder(),
+      enabledBorder: _highlightDuplicateFields ? redBorder : const OutlineInputBorder(),
+      focusedBorder: _highlightDuplicateFields
+          ? redBorder
+          : OutlineInputBorder(
+              borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary,
+                width: 2,
+              ),
+            ),
+    );
   }
 
   TimeOfDay _parseTime(String formatted) {
@@ -106,6 +234,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     if (picked != null) {
       setState(() {
         controller.text = _formatTime(picked);
+        _highlightDuplicateFields = false;
       });
     }
   }
@@ -126,33 +255,34 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
             children: [
               TextFormField(
                 controller: _codeController,
-                decoration: const InputDecoration(
+                decoration: _fieldDecoration(
                   labelText: 'Subject Code (e.g., CSIT-284)',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (v) => v == null || v.isEmpty ? 'Required' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Subject Name (e.g., Platform-based Development 3 (Mobile))',
-                  border: OutlineInputBorder(),
+                decoration: _fieldDecoration(
+                  labelText:
+                      'Subject Name (e.g., Platform-based Development 3 (Mobile))',
                 ),
                 validator: (v) => v == null || v.isEmpty ? 'Required' : null,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _selectedDay,
-                decoration: const InputDecoration(
-                  labelText: 'Day of Week',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: _fieldDecoration(labelText: 'Day of Week'),
                 items: _days
                     .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                     .toList(),
                 onChanged: (val) {
-                  if (val != null) setState(() => _selectedDay = val);
+                  if (val != null) {
+                    setState(() {
+                      _selectedDay = val;
+                      _highlightDuplicateFields = false;
+                    });
+                  }
                 },
               ),
               const SizedBox(height: 12),
@@ -163,10 +293,9 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                       controller: _startController,
                       readOnly: true,
                       onTap: () => _pickTime(_startController),
-                      decoration: const InputDecoration(
+                      decoration: _fieldDecoration(
                         labelText: 'Start Time',
-                        border: OutlineInputBorder(),
-                        suffixIcon: Icon(Icons.access_time),
+                        suffixIcon: const Icon(Icons.access_time),
                       ),
                       validator: (v) =>
                           v == null || v.isEmpty ? 'Required' : null,
@@ -178,10 +307,9 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                       controller: _endController,
                       readOnly: true,
                       onTap: () => _pickTime(_endController),
-                      decoration: const InputDecoration(
+                      decoration: _fieldDecoration(
                         labelText: 'End Time',
-                        border: OutlineInputBorder(),
-                        suffixIcon: Icon(Icons.access_time),
+                        suffixIcon: const Icon(Icons.access_time),
                       ),
                       validator: (v) =>
                           v == null || v.isEmpty ? 'Required' : null,
@@ -192,9 +320,8 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _roomController,
-                decoration: const InputDecoration(
+                decoration: _fieldDecoration(
                   labelText: 'Room Code (e.g., NGE 102)',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (v) => v == null || v.isEmpty ? 'Required' : null,
               ),
@@ -204,9 +331,8 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z.]')),
                 ],
-                decoration: const InputDecoration(
+                decoration: _fieldDecoration(
                   labelText: 'Instructor\'s Name (e.g., Albert Espinoza Jr.)',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (v) {
                   final value = v?.trim() ?? '';
@@ -219,9 +345,13 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
               ),
               const SizedBox(height: 20),
               FilledButton.icon(
-                onPressed: _saveClass,
+                onPressed: _isSaving ? null : _saveClass,
                 icon: const Icon(Icons.save),
-                label: Text(isEditing ? 'Update Class Schedule Info' : 'Save Class Schedule Info'),
+                label: Text(
+                  isEditing
+                      ? 'Update Class Schedule Info'
+                      : 'Save Class Schedule Info',
+                ),
               ),
             ],
           ),
