@@ -99,13 +99,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showReminderDialog(BuildContext context, ClassSchedule item) {
+    final colorScheme = Theme.of(context).colorScheme;
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => PopScope(
         canPop: false,
         child: AlertDialog(
-          icon: const Icon(Icons.notifications_active),
+          icon: Icon(Icons.notifications_active, color: colorScheme.primary),
           title: const Text('10-Minute Class Reminder'),
           content: Text(
             'Upcoming class in 10 minutes:\n\n'
@@ -116,6 +117,13 @@ class _HomeScreenState extends State<HomeScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
+              style: TextButton.styleFrom(
+                foregroundColor: colorScheme.primary,
+                textStyle: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               child: const Text('Dismiss Reminder'),
             ),
           ],
@@ -127,10 +135,20 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final today = _getCurrentDayName();
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mandela - Today\'s Classes'),
+        title: Text('Classes Scheduled for Today ($today)'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: colorScheme.outlineVariant,
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: 'Seed Dummy Classes to Realtime Database',
@@ -159,97 +177,192 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ClassFormScreen()),
-          );
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Add Class Schedule'),
-      ),
       body: StreamBuilder<List<ClassSchedule>>(
         stream: _classesStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(
+              child: CircularProgressIndicator(color: colorScheme.primary),
+            );
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
+            return Center(
+              child: Text(
+                'Error: ${snapshot.error}',
+                style: textTheme.bodyMedium,
+              ),
+            );
           }
           final allClasses = snapshot.data ?? [];
           final todaysClasses =
               allClasses.where((c) => c.dayOfWeek == today).toList();
 
-          return Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (todaysClasses.isNotEmpty)
-                  Card(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    child: ListTile(
-                      leading: const Icon(Icons.alarm),
-                      title: Text(
-                        'Next Reminder: ${todaysClasses.first.subjectCode} at ${todaysClasses.first.startTime}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (todaysClasses.isNotEmpty)
+                        Card(
+                          color: colorScheme.primaryContainer,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.alarm,
+                                  size: 48,
+                                  color: colorScheme.primary,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Center(
+                                    child: Text(
+                                      'Next Reminder: ${todaysClasses.first.subjectCode} at ${todaysClasses.first.startTime}',
+                                      textAlign: TextAlign.center,
+                                      style: textTheme.titleMedium?.copyWith(
+                                        color: colorScheme.onPrimaryContainer,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: todaysClasses.isEmpty
+                            ? Center(
+                                child: Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.surfaceContainerLow,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: colorScheme.outlineVariant,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    allClasses.isEmpty
+                                        ? 'No classes in Realtime Database yet. Tap the cloud upload icon to seed your classes.'
+                                        : 'No classes scheduled for $today.',
+                                    textAlign: TextAlign.center,
+                                    style: textTheme.bodyMedium,
+                                  ),
+                                ),
+                              )
+                            : ListView.builder(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                itemCount: todaysClasses.length,
+                                itemBuilder: (context, index) {
+                                  return ScheduleCard(
+                                    schedule: todaysClasses[index],
+                                  );
+                                },
+                              ),
                       ),
-                      subtitle: Text(
-                        'Room ${todaysClasses.first.room} • 10-minute alert ready',
-                      ),
-                      trailing: TextButton(
-                        onPressed: () =>
-                            _showReminderDialog(context, todaysClasses.first),
-                        child: const Text('Preview Alert'),
+                    ],
+                  ),
+                ),
+              ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Color(0xFFD2DCB6),
+                      Color(0xFFD9D9D9),
+                      Color(0xFF24526C),
+                    ],
+                  ),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
+                  border: Border(
+                    top: BorderSide(color: colorScheme.outlineVariant),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 50,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const TimetableScreen(),
+                              ),
+                            );
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFD2DCB6),
+                            foregroundColor: colorScheme.onPrimaryContainer,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            textStyle: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          icon: const Icon(Icons.calendar_view_week),
+                          label: const Text(
+                            'View Weekly Schedule',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                const SizedBox(height: 12),
-                Text(
-                  'Classes Scheduled for Today ($today)',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: todaysClasses.isEmpty
-                      ? Center(
-                          child: Text(
-                            allClasses.isEmpty
-                                ? 'No classes in Realtime Database yet. Tap the cloud upload icon to seed your classes.'
-                                : 'No classes scheduled for $today.',
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      height: 50,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ClassFormScreen(),
+                            ),
+                          );
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: colorScheme.primary,
+                          foregroundColor: colorScheme.onPrimary,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
                           ),
-                        )
-                      : ListView.builder(
-                          itemCount: todaysClasses.length,
-                          itemBuilder: (context, index) {
-                            return ScheduleCard(schedule: todaysClasses[index]);
-                          },
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          textStyle: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add Class Schedule'),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const TimetableScreen(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.calendar_view_week),
-                    label: const Text('View Weekly Schedule'),
-                  ),
-                ),
-                const SizedBox(height: 56),
-              ],
-            ),
+              ),
+            ],
           );
         },
       ),
