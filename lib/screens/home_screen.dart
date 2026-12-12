@@ -284,9 +284,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                     colors: [
-                      Color(0xFFD2DCB6),
-                      Color(0xFFD9D9D9),
                       Color(0xFF24526C),
+                      Color(0xFFD9D9D9),
+                      Color(0xFFD2DCB6),
                     ],
                   ),
                   borderRadius: const BorderRadius.vertical(
@@ -299,64 +299,92 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: SizedBox(
-                        height: 50,
-                        child: FilledButton.tonalIcon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const TimetableScreen(),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0xFF4B83A3),
+                              offset: Offset(0, 5),
+                              blurRadius: 0,
+                            ),
+                          ],
+                        ),
+                        child: SizedBox(
+                          height: 50,
+                          child: FilledButton.tonalIcon(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const TimetableScreen(),
+                                ),
+                              );
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: colorScheme.primary,
+                              foregroundColor: colorScheme.onPrimary,
+                              elevation: 0,
+                              shadowColor: Colors.transparent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
                               ),
-                            );
-                          },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFD2DCB6),
-                            foregroundColor: colorScheme.onPrimaryContainer,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              textStyle: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
-                            textStyle: const TextStyle(
-                              fontFamily: 'Poppins',
-                              fontWeight: FontWeight.w500,
+                            icon: const Icon(Icons.calendar_view_week),
+                            label: const Text(
+                              'View Weekly Schedule',
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          icon: const Icon(Icons.calendar_view_week),
-                          label: const Text(
-                            'View Weekly Schedule',
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 12),
-                    SizedBox(
-                      height: 50,
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const ClassFormScreen(),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0xFF5C6B32),
+                            offset: Offset(0, 5),
+                            blurRadius: 0,
+                          ),
+                        ],
+                      ),
+                      child: SizedBox(
+                        height: 50,
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ClassFormScreen(),
+                              ),
+                            );
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFB8C694),
+                            foregroundColor: colorScheme.onPrimaryContainer,
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
                             ),
-                          );
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colorScheme.primary,
-                          foregroundColor: colorScheme.onPrimary,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            textStyle: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          textStyle: const TextStyle(
-                            fontFamily: 'Poppins',
-                            fontWeight: FontWeight.w600,
-                          ),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Class Schedule'),
                         ),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add Class Schedule'),
                       ),
                     ),
                   ],
