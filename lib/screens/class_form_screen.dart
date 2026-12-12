@@ -25,6 +25,19 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   bool _highlightDuplicateFields = false;
   bool _isSaving = false;
 
+  // Olive green palette derived from #D2DCB6
+  static const Color _addOutlineGreen = Color(0xFFD2DCB6);
+  static const Color _addDarkGreen = Color(0xFF5C6B32);
+  static const Color _addLighterShadowGreen = Color(0xFF8CA05A);
+
+  // Azure blue palette for Edit mode
+  static const Color _editBlue = Color(0xFF24526C);
+  static const Color _editSoftGradientBlue = Color(0xFFC8DCE8);
+  static const Color _editLighterShadowBlue = Color(0xFF5D92B0);
+
+  // Readable muted grey derived from the #D9D9D9 palette color for white surfaces
+  static const Color _sampleLabelGrey = Color(0xFF8C8C8C);
+
   final List<String> _days = [
     'Monday',
     'Tuesday',
@@ -33,6 +46,14 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     'Friday',
     'Saturday',
   ];
+
+  bool get _isAddMode => widget.existingClass == null;
+
+  Color _accentColor(ColorScheme colorScheme) =>
+      _isAddMode ? _addDarkGreen : _editBlue;
+
+  Color get _buttonShadowColor =>
+      _isAddMode ? _addLighterShadowGreen : _editLighterShadowBlue;
 
   @override
   void initState() {
@@ -108,13 +129,14 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
   Future<void> _showDuplicateDialog() async {
     final colorScheme = Theme.of(context).colorScheme;
+    final accent = _accentColor(colorScheme);
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => PopScope(
         canPop: false,
         child: AlertDialog(
-          icon: Icon(Icons.warning_amber_rounded, color: colorScheme.primary),
+          icon: Icon(Icons.warning_amber_rounded, color: accent),
           title: Row(
             children: [
               Expanded(
@@ -184,12 +206,18 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
   InputDecoration _fieldDecoration({
     required String labelText,
+    Widget? prefixIcon,
     Widget? suffixIcon,
+    bool isSampleField = false,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+    final accent = _accentColor(colorScheme);
     final defaultBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: BorderSide(color: colorScheme.outlineVariant, width: 1.5),
+      borderSide: BorderSide(
+        color: _isAddMode ? _addOutlineGreen : _editSoftGradientBlue,
+        width: 1.5,
+      ),
     );
     final redBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
@@ -197,19 +225,23 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     );
     return InputDecoration(
       labelText: labelText,
-      labelStyle: const TextStyle(
+      labelStyle: TextStyle(
         fontFamily: 'Calibri',
         fontSize: 15,
+        color: isSampleField ? _sampleLabelGrey : null,
+        fontStyle: isSampleField ? FontStyle.italic : FontStyle.normal,
       ),
       floatingLabelStyle: TextStyle(
         fontFamily: 'Poppins',
-        fontWeight: FontWeight.w500,
-        color: _highlightDuplicateFields ? Colors.red : colorScheme.primary,
+        fontWeight: FontWeight.w600,
+        fontStyle: FontStyle.normal,
+        color: _highlightDuplicateFields ? Colors.red : accent,
       ),
       helperStyle: const TextStyle(fontFamily: 'Calibri'),
       errorStyle: const TextStyle(fontFamily: 'Calibri'),
       filled: true,
-      fillColor: colorScheme.surface,
+      fillColor: Colors.white,
+      prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
       border: defaultBorder,
       enabledBorder: _highlightDuplicateFields ? redBorder : defaultBorder,
@@ -217,8 +249,25 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
           ? redBorder
           : OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: colorScheme.primary, width: 2),
+              borderSide: BorderSide(color: accent, width: 2),
             ),
+    );
+  }
+
+  Widget _buildSectionGap({
+    required double fieldWidth,
+    required Color dashColor,
+  }) {
+    final double gapHeight = (fieldWidth * 0.11).clamp(32.0, 56.0);
+    return SizedBox(
+      height: gapHeight,
+      width: fieldWidth,
+      child: Center(
+        child: CustomPaint(
+          size: Size(fieldWidth, 1.5),
+          painter: _DashedLinePainter(color: dashColor),
+        ),
+      ),
     );
   }
 
@@ -255,161 +304,324 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     }
   }
 
+  Widget _buildHeaderBar(TextTheme textTheme, bool isEditing) {
+    final headerAccent = _isAddMode ? _addDarkGreen : _editBlue;
+    final dividerColor = _isAddMode ? _addOutlineGreen : _editSoftGradientBlue;
+    final titleText = isEditing ? 'Edit Class Schedule' : 'Add Class Schedule';
+    final returnLabel = isEditing ? 'Return to Weekly View' : 'Return to Home';
+
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => Navigator.pop(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CustomPaint(
+                          size: const Size(44, 44),
+                          painter: _GlovedHandBackPainter(
+                            strokeColor: headerAccent,
+                            gloveColor: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          returnLabel,
+                          style: TextStyle(
+                            fontFamily: 'Calibri',
+                            fontSize: 15,
+                            color: headerAccent,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      titleText,
+                      textAlign: TextAlign.right,
+                      style: textTheme.titleLarge?.copyWith(
+                        color: headerAccent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(
+            height: 2.5,
+            thickness: 5,
+            color: dividerColor,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.existingClass != null;
-    final isAddMode = !isEditing;
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final accent = _accentColor(colorScheme);
+    final dashColor = _isAddMode
+        ? _addDarkGreen.withValues(alpha: 0.45)
+        : _editBlue.withValues(alpha: 0.45);
+    final scheduleValueStyle = textTheme.bodyLarge?.copyWith(
+      fontFamily: 'Poppins',
+      fontWeight: FontWeight.w700,
+    );
 
     return Scaffold(
-      backgroundColor: isAddMode ? const Color(0xFFD2DCB6) : colorScheme.surface,
-      appBar: AppBar(
-        title: Text(isEditing ? 'Edit Class Schedule' : 'Add Class Schedule'),
-        backgroundColor: isAddMode ? const Color(0xFFD2DCB6) : colorScheme.surface,
-        surfaceTintColor: Colors.transparent,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(
-            height: 1,
-            thickness: 1,
-            color: colorScheme.outlineVariant,
+      backgroundColor: Colors.white,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: _isAddMode
+                ? const [
+                    _addOutlineGreen,
+                    Colors.white,
+                  ]
+                : const [
+                    _editSoftGradientBlue,
+                    Colors.white,
+                  ],
           ),
         ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
         child: Form(
           key: _formKey,
-          child: ListView(
+          child: Column(
             children: [
-              TextFormField(
-                controller: _codeController,
-                style: textTheme.bodyLarge,
-                decoration: _fieldDecoration(
-                  labelText: 'Subject Code (e.g., CSIT-284)',
+              SafeArea(
+                bottom: false,
+                child: _buildHeaderBar(textTheme, isEditing),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final fieldWidth = constraints.maxWidth - 32.0;
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                      children: [
+                        TextFormField(
+                          controller: _codeController,
+                          style: textTheme.bodyLarge,
+                          decoration: _fieldDecoration(
+                            labelText: 'Subject Code (e.g., CSIT-284)',
+                            isSampleField: true,
+                          ),
+                          validator: (v) =>
+                              v == null || v.isEmpty ? 'Required' : null,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _nameController,
+                          style: textTheme.bodyLarge,
+                          decoration: _fieldDecoration(
+                            labelText:
+                                'Subject Name (e.g., Platform-based Development 3 (Mobile))',
+                            isSampleField: true,
+                          ),
+                          validator: (v) =>
+                              v == null || v.isEmpty ? 'Required' : null,
+                        ),
+                        _buildSectionGap(
+                          fieldWidth: fieldWidth,
+                          dashColor: dashColor,
+                        ),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedDay,
+                          isExpanded: true,
+                          style: scheduleValueStyle,
+                          dropdownColor: Colors.white,
+                          decoration: _fieldDecoration(labelText: 'Day of Week'),
+                          selectedItemBuilder: (context) => _days
+                              .map(
+                                (d) => Row(
+                                  children: [
+                                    const SizedBox(width: 24),
+                                    Expanded(
+                                      child: Center(
+                                        child: Text(
+                                          d,
+                                          style: scheduleValueStyle,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                              .toList(),
+                          items: _days
+                              .map(
+                                (d) => DropdownMenuItem(
+                                  value: d,
+                                  child: Center(
+                                    child: Text(d, style: scheduleValueStyle),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() {
+                                _selectedDay = val;
+                                _highlightDuplicateFields = false;
+                              });
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _startController,
+                                style: scheduleValueStyle,
+                                textAlign: TextAlign.center,
+                                readOnly: true,
+                                onTap: () => _pickTime(_startController),
+                                decoration: _fieldDecoration(
+                                  labelText: 'Start Time',
+                                  prefixIcon: const SizedBox(width: 48),
+                                  suffixIcon: Icon(
+                                    Icons.access_time,
+                                    color: accent,
+                                  ),
+                                ),
+                                validator: (v) =>
+                                    v == null || v.isEmpty ? 'Required' : null,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _endController,
+                                style: scheduleValueStyle,
+                                textAlign: TextAlign.center,
+                                readOnly: true,
+                                onTap: () => _pickTime(_endController),
+                                decoration: _fieldDecoration(
+                                  labelText: 'End Time',
+                                  prefixIcon: const SizedBox(width: 48),
+                                  suffixIcon: Icon(
+                                    Icons.access_time,
+                                    color: accent,
+                                  ),
+                                ),
+                                validator: (v) =>
+                                    v == null || v.isEmpty ? 'Required' : null,
+                              ),
+                            ),
+                          ],
+                        ),
+                        _buildSectionGap(
+                          fieldWidth: fieldWidth,
+                          dashColor: dashColor,
+                        ),
+                        TextFormField(
+                          controller: _roomController,
+                          style: textTheme.bodyLarge,
+                          decoration: _fieldDecoration(
+                            labelText: 'Room Code (e.g., NGE 102)',
+                            isSampleField: true,
+                          ),
+                          validator: (v) =>
+                              v == null || v.isEmpty ? 'Required' : null,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _instructorController,
+                          style: textTheme.bodyLarge,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[a-zA-Z.]'),
+                            ),
+                          ],
+                          decoration: _fieldDecoration(
+                            labelText:
+                                'Instructor\'s Name (e.g., Albert Z. Espinoza Jr.)',
+                            isSampleField: true,
+                          ),
+                          validator: (v) {
+                            final value = v?.trim() ?? '';
+                            if (value.isEmpty) return 'Required';
+                            if (!RegExp(r'^[a-zA-Z.]+$').hasMatch(value)) {
+                              return 'Only letters and dots (.) are allowed';
+                            }
+                            return null;
+                          },
+                        ),
+                      ],
+                    );
+                  },
                 ),
-                validator: (v) => v == null || v.isEmpty ? 'Required' : null,
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _nameController,
-                style: textTheme.bodyLarge,
-                decoration: _fieldDecoration(
-                  labelText:
-                      'Subject Name (e.g., Platform-based Development 3 (Mobile))',
-                ),
-                validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedDay,
-                style: textTheme.bodyLarge,
-                dropdownColor: colorScheme.surface,
-                decoration: _fieldDecoration(labelText: 'Day of Week'),
-                items: _days
-                    .map(
-                      (d) => DropdownMenuItem(
-                        value: d,
-                        child: Text(d, style: textTheme.bodyLarge),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (val) {
-                  if (val != null) {
-                    setState(() {
-                      _selectedDay = val;
-                      _highlightDuplicateFields = false;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _startController,
-                      style: textTheme.bodyLarge,
-                      readOnly: true,
-                      onTap: () => _pickTime(_startController),
-                      decoration: _fieldDecoration(
-                        labelText: 'Start Time',
-                        suffixIcon: Icon(
-                          Icons.access_time,
-                          color: colorScheme.primary,
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _buttonShadowColor,
+                          offset: const Offset(0, 5),
+                          blurRadius: 0,
+                        ),
+                      ],
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: FilledButton.icon(
+                        onPressed: _isSaving ? null : _saveClass,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accent,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          textStyle: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        icon: const Icon(Icons.save),
+                        label: Text(
+                          isEditing
+                              ? 'Update Class Schedule Info'
+                              : 'Save Class Schedule Info',
                         ),
                       ),
-                      validator: (v) =>
-                          v == null || v.isEmpty ? 'Required' : null,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _endController,
-                      style: textTheme.bodyLarge,
-                      readOnly: true,
-                      onTap: () => _pickTime(_endController),
-                      decoration: _fieldDecoration(
-                        labelText: 'End Time',
-                        suffixIcon: Icon(
-                          Icons.access_time,
-                          color: colorScheme.primary,
-                        ),
-                      ),
-                      validator: (v) =>
-                          v == null || v.isEmpty ? 'Required' : null,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _roomController,
-                style: textTheme.bodyLarge,
-                decoration: _fieldDecoration(
-                  labelText: 'Room Code (e.g., NGE 102)',
-                ),
-                validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _instructorController,
-                style: textTheme.bodyLarge,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z.]')),
-                ],
-                decoration: _fieldDecoration(
-                  labelText: 'Instructor\'s Name (e.g., Albert Z. Espinoza Jr.)',
-                ),
-                validator: (v) {
-                  final value = v?.trim() ?? '';
-                  if (value.isEmpty) return 'Required';
-                  if (!RegExp(r'^[a-zA-Z.]+$').hasMatch(value)) {
-                    return 'Only letters and dots (.) are allowed';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: _isSaving ? null : _saveClass,
-                style: FilledButton.styleFrom(
-                  backgroundColor:
-                      isAddMode ? const Color(0xFF24526C) : colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  textStyle: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                icon: const Icon(Icons.save),
-                label: Text(
-                  isEditing
-                      ? 'Update Class Schedule Info'
-                      : 'Save Class Schedule Info',
                 ),
               ),
             ],
@@ -418,4 +630,114 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       ),
     );
   }
+}
+
+class _GlovedHandBackPainter extends CustomPainter {
+  final Color strokeColor;
+  final Color gloveColor;
+
+  const _GlovedHandBackPainter({
+    required this.strokeColor,
+    required this.gloveColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final fillPaint = Paint()
+      ..color = gloveColor
+      ..style = PaintingStyle.fill;
+
+    final outlinePaint = Paint()
+      ..color = strokeColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+
+    final handPath = Path()
+      ..moveTo(w * 0.54, h * 0.36)
+      ..lineTo(w * 0.14, h * 0.36)
+      ..quadraticBezierTo(w * 0.06, h * 0.36, w * 0.06, h * 0.43)
+      ..quadraticBezierTo(w * 0.06, h * 0.50, w * 0.14, h * 0.50)
+      ..lineTo(w * 0.44, h * 0.50)
+      ..quadraticBezierTo(w * 0.38, h * 0.50, w * 0.38, h * 0.565)
+      ..quadraticBezierTo(w * 0.38, h * 0.62, w * 0.45, h * 0.62)
+      ..quadraticBezierTo(w * 0.40, h * 0.62, w * 0.40, h * 0.68)
+      ..quadraticBezierTo(w * 0.40, h * 0.735, w * 0.47, h * 0.735)
+      ..quadraticBezierTo(w * 0.43, h * 0.735, w * 0.43, h * 0.785)
+      ..quadraticBezierTo(w * 0.43, h * 0.835, w * 0.50, h * 0.835)
+      ..lineTo(w * 0.74, h * 0.82)
+      ..quadraticBezierTo(w * 0.80, h * 0.70, w * 0.76, h * 0.38)
+      ..close();
+
+    final thumbPath = Path()
+      ..moveTo(w * 0.50, h * 0.52)
+      ..quadraticBezierTo(w * 0.43, h * 0.55, w * 0.46, h * 0.61)
+      ..quadraticBezierTo(w * 0.52, h * 0.63, w * 0.60, h * 0.57);
+
+    final cuffRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(w * 0.74, h * 0.34, w * 0.18, h * 0.50),
+      Radius.circular(w * 0.04),
+    );
+
+    canvas.drawPath(handPath, fillPaint);
+    canvas.drawPath(handPath, outlinePaint);
+    canvas.drawPath(thumbPath, outlinePaint);
+
+    canvas.drawLine(
+      Offset(w * 0.45, h * 0.62),
+      Offset(w * 0.62, h * 0.61),
+      outlinePaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.47, h * 0.735),
+      Offset(w * 0.63, h * 0.72),
+      outlinePaint,
+    );
+
+    canvas.drawRRect(cuffRect, fillPaint);
+    canvas.drawRRect(cuffRect, outlinePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlovedHandBackPainter oldDelegate) =>
+      oldDelegate.strokeColor != strokeColor ||
+      oldDelegate.gloveColor != gloveColor;
+}
+
+class _DashedLinePainter extends CustomPainter {
+  final Color color;
+  final double dashWidth;
+  final double dashSpace;
+
+  const _DashedLinePainter({
+    required this.color,
+    this.dashWidth = 6.0,
+    this.dashSpace = 4.0,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = size.height
+      ..strokeCap = StrokeCap.round;
+
+    double startX = 0;
+    final y = size.height / 2;
+    while (startX < size.width) {
+      final endX = (startX + dashWidth).clamp(0.0, size.width);
+      canvas.drawLine(Offset(startX, y), Offset(endX, y), paint);
+      startX += dashWidth + dashSpace;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedLinePainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.dashWidth != dashWidth ||
+      oldDelegate.dashSpace != dashSpace;
 }
