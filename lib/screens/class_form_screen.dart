@@ -5,8 +5,13 @@ import '../models/realtime_database_service.dart';
 
 class ClassFormScreen extends StatefulWidget {
   final ClassSchedule? existingClass;
+  final String? returnLabel;
 
-  const ClassFormScreen({super.key, this.existingClass});
+  const ClassFormScreen({
+    super.key,
+    this.existingClass,
+    this.returnLabel,
+  });
 
   @override
   State<ClassFormScreen> createState() => _ClassFormScreenState();
@@ -21,6 +26,12 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   late final TextEditingController _endController;
   late final TextEditingController _roomController;
   late final TextEditingController _instructorController;
+
+  final LayerLink _dayDropdownLink = LayerLink();
+  final GlobalKey _dayFieldKey = GlobalKey();
+  OverlayEntry? _dayDropdownEntry;
+  bool _isDayDropdownOpen = false;
+
   String _selectedDay = 'Monday';
   bool _highlightDuplicateFields = false;
   bool _isSaving = false;
@@ -88,8 +99,127 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     }
   }
 
+  void _removeDayDropdownOverlay({bool notifyState = true}) {
+    _dayDropdownEntry?.remove();
+    _dayDropdownEntry = null;
+    if (notifyState && mounted) {
+      setState(() {
+        _isDayDropdownOpen = false;
+      });
+    } else {
+      _isDayDropdownOpen = false;
+    }
+  }
+
+  void _toggleDayDropdown(Color accent) {
+    if (_isDayDropdownOpen) {
+      _removeDayDropdownOverlay();
+    } else {
+      _openDayDropdownOverlay(accent);
+    }
+  }
+
+  void _openDayDropdownOverlay(Color accent) {
+    final renderBox =
+        _dayFieldKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null) return;
+
+    final fieldSize = renderBox.size;
+    final optionHighlightColor = _isAddMode
+        ? const Color(0xFFEAEED8)
+        : const Color(0xFFDCE9F1);
+
+    _dayDropdownEntry = OverlayEntry(
+      builder: (overlayContext) {
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _removeDayDropdownOverlay,
+                child: const SizedBox.expand(),
+              ),
+            ),
+            CompositedTransformFollower(
+              link: _dayDropdownLink,
+              showWhenUnlinked: false,
+              offset: Offset(0, fieldSize.height + 6),
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  width: fieldSize.width,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: accent,
+                      width: 1.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _buttonShadowColor,
+                        offset: const Offset(0, 4),
+                        blurRadius: 0,
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10.5),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: _days.map((day) {
+                        final isSelected = day == _selectedDay;
+                        return InkWell(
+                          onTap: () {
+                            setState(() {
+                              _selectedDay = day;
+                              _highlightDuplicateFields = false;
+                            });
+                            _removeDayDropdownOverlay();
+                          },
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            color: isSelected
+                                ? optionHighlightColor
+                                : Colors.white,
+                            child: Text(
+                              day,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 15,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: accent,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    Overlay.of(context).insert(_dayDropdownEntry!);
+    setState(() {
+      _isDayDropdownOpen = true;
+    });
+  }
+
   @override
   void dispose() {
+    _removeDayDropdownOverlay(notifyState: false);
     for (final controller in [
       _codeController,
       _nameController,
@@ -128,6 +258,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   }
 
   Future<void> _showDuplicateDialog() async {
+    _removeDayDropdownOverlay();
     final colorScheme = Theme.of(context).colorScheme;
     final accent = _accentColor(colorScheme);
     await showDialog<void>(
@@ -166,6 +297,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   }
 
   Future<void> _saveClass() async {
+    _removeDayDropdownOverlay();
     if (_isSaving || !_formKey.currentState!.validate()) return;
     setState(() {
       _highlightDuplicateFields = false;
@@ -292,6 +424,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   }
 
   Future<void> _pickTime(TextEditingController controller) async {
+    _removeDayDropdownOverlay();
     final picked = await showTimePicker(
       context: context,
       initialTime: _parseTime(controller.text),
@@ -308,7 +441,9 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     final headerAccent = _isAddMode ? _addDarkGreen : _editBlue;
     final dividerColor = _isAddMode ? _addOutlineGreen : _editSoftGradientBlue;
     final titleText = isEditing ? 'Edit Class Schedule' : 'Add Class Schedule';
-    final returnLabel = isEditing ? 'Return to Weekly View' : 'Return to Home';
+    final returnLabel = isEditing
+        ? 'Return to Weekly View'
+        : (widget.returnLabel ?? 'Return to Home');
 
     return Container(
       width: double.infinity,
@@ -322,7 +457,10 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
               children: [
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () => Navigator.pop(context),
+                  onTap: () {
+                    _removeDayDropdownOverlay(notifyState: false);
+                    Navigator.pop(context);
+                  },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 4,
@@ -379,6 +517,38 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     );
   }
 
+  Widget _buildDayField(Color accent, TextStyle? scheduleValueStyle) {
+    return CompositedTransformTarget(
+      link: _dayDropdownLink,
+      child: GestureDetector(
+        onTap: () => _toggleDayDropdown(accent),
+        child: InputDecorator(
+          key: _dayFieldKey,
+          isFocused: _isDayDropdownOpen,
+          decoration: _fieldDecoration(
+            labelText: 'Day of Week',
+            suffixIcon: Icon(
+              _isDayDropdownOpen ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+              color: accent,
+            ),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 48),
+              Expanded(
+                child: Text(
+                  _selectedDay,
+                  textAlign: TextAlign.center,
+                  style: scheduleValueStyle,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.existingClass != null;
@@ -391,6 +561,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     final scheduleValueStyle = textTheme.bodyLarge?.copyWith(
       fontFamily: 'Poppins',
       fontWeight: FontWeight.w700,
+      color: accent,
     );
 
     return Scaffold(
@@ -429,6 +600,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                         TextFormField(
                           controller: _codeController,
                           style: textTheme.bodyLarge,
+                          onTap: _removeDayDropdownOverlay,
                           decoration: _fieldDecoration(
                             labelText: 'Subject Code (e.g., CSIT-284)',
                             isSampleField: true,
@@ -440,6 +612,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                         TextFormField(
                           controller: _nameController,
                           style: textTheme.bodyLarge,
+                          onTap: _removeDayDropdownOverlay,
                           decoration: _fieldDecoration(
                             labelText:
                                 'Subject Name (e.g., Platform-based Development 3 (Mobile))',
@@ -452,48 +625,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                           fieldWidth: fieldWidth,
                           dashColor: dashColor,
                         ),
-                        DropdownButtonFormField<String>(
-                          initialValue: _selectedDay,
-                          isExpanded: true,
-                          style: scheduleValueStyle,
-                          dropdownColor: Colors.white,
-                          decoration: _fieldDecoration(labelText: 'Day of Week'),
-                          selectedItemBuilder: (context) => _days
-                              .map(
-                                (d) => Row(
-                                  children: [
-                                    const SizedBox(width: 24),
-                                    Expanded(
-                                      child: Center(
-                                        child: Text(
-                                          d,
-                                          style: scheduleValueStyle,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                              .toList(),
-                          items: _days
-                              .map(
-                                (d) => DropdownMenuItem(
-                                  value: d,
-                                  child: Center(
-                                    child: Text(d, style: scheduleValueStyle),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() {
-                                _selectedDay = val;
-                                _highlightDuplicateFields = false;
-                              });
-                            }
-                          },
-                        ),
+                        _buildDayField(accent, scheduleValueStyle),
                         const SizedBox(height: 12),
                         Row(
                           children: [
@@ -545,6 +677,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                         TextFormField(
                           controller: _roomController,
                           style: textTheme.bodyLarge,
+                          onTap: _removeDayDropdownOverlay,
                           decoration: _fieldDecoration(
                             labelText: 'Room Code (e.g., NGE 102)',
                             isSampleField: true,
@@ -556,6 +689,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                         TextFormField(
                           controller: _instructorController,
                           style: textTheme.bodyLarge,
+                          onTap: _removeDayDropdownOverlay,
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(
                               RegExp(r'[a-zA-Z.]'),

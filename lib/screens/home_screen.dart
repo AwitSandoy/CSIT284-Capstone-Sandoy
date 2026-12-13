@@ -68,6 +68,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _startReminderWatcher() {
     _checkUpcomingClasses();
     _reminderTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted) return;
+      setState(() {});
       _checkUpcomingClasses();
     });
   }
@@ -89,6 +91,66 @@ class _HomeScreenState extends State<HomeScreen> {
     if (period == 'AM' && hour == 12) hour = 0;
 
     return DateTime(now.year, now.month, now.day, hour, minute);
+  }
+
+  String _formatCountdownRemaining(ClassSchedule item, DateTime now) {
+    final startDt = _parseTodayStartTime(item.startTime, now);
+    if (startDt == null) {
+      return 'a few minutes';
+    }
+
+    final remaining = startDt.difference(now);
+    if (remaining.isNegative || remaining.inSeconds <= 0) {
+      return '0 minutes';
+    }
+
+    // Round up partial minutes so "1 minute" shows until 0 remains
+    final totalMinutes = (remaining.inSeconds + 59) ~/ 60;
+    final hours = totalMinutes ~/ 60;
+    final minutes = totalMinutes % 60;
+
+    final hourLabel = hours == 1 ? '1 hour' : '$hours hours';
+    final minuteLabel = minutes == 1 ? '1 minute' : '$minutes minutes';
+
+    if (hours > 0 && minutes > 0) {
+      return '$hourLabel and $minuteLabel';
+    }
+    if (hours > 0) {
+      return hourLabel;
+    }
+    return minuteLabel;
+  }
+
+  Widget _buildNextReminderRichText(
+    ClassSchedule item,
+    DateTime now,
+    TextStyle? baseStyle,
+  ) {
+    final timeLeft = _formatCountdownRemaining(item, now);
+    final normalStyle = (baseStyle ?? const TextStyle()).copyWith(
+      color: Colors.white,
+      fontWeight: FontWeight.normal,
+      height: 1.25,
+    );
+    final boldStyle = normalStyle.copyWith(
+      fontWeight: FontWeight.bold,
+    );
+
+    return RichText(
+      textAlign: TextAlign.center,
+      text: TextSpan(
+        style: normalStyle,
+        children: [
+          const TextSpan(text: 'Upcoming '),
+          TextSpan(text: item.subjectCode, style: boldStyle),
+          const TextSpan(text: ' class at '),
+          TextSpan(text: item.startTime, style: boldStyle),
+          const TextSpan(text: ',\nin just '),
+          TextSpan(text: timeLeft, style: boldStyle),
+          const TextSpan(text: ' left'),
+        ],
+      ),
+    );
   }
 
   void _checkUpcomingClasses() {
@@ -413,6 +475,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
     final today = _getCurrentDayName();
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -452,11 +515,22 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
         bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(5),
-          child: Divider(
-            height: 5,
-            thickness: 5,
-            color: _specialGrayColor,
+          preferredSize: Size.fromHeight(10.5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Divider(
+                height: 5,
+                thickness: 5,
+                color: _specialGrayColor,
+              ),
+              SizedBox(height: 4),
+              Divider(
+                height: 1.5,
+                thickness: 1.5,
+                color: _specialGrayColor,
+              ),
+            ],
           ),
         ),
       ),
@@ -503,7 +577,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               vertical: 12,
                             ),
                             child: SizedBox(
-                              height: 48,
+                              height: 56,
                               child: Stack(
                                 alignment: Alignment.center,
                                 children: [
@@ -519,12 +593,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 56,
                                     ),
-                                    child: Text(
-                                      'Next Reminder: ${todaysClasses.first.subjectCode} at ${todaysClasses.first.startTime}',
-                                      textAlign: TextAlign.center,
-                                      style: textTheme.titleMedium?.copyWith(
-                                        color: Colors.white,
-                                      ),
+                                    child: _buildNextReminderRichText(
+                                      todaysClasses.first,
+                                      now,
+                                      textTheme.titleMedium,
                                     ),
                                   ),
                                 ],
