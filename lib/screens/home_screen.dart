@@ -14,17 +14,41 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const Color _oliveShadowColor = Color(0xFF5C6B32);
+  static const Color _azureLabelColor = Color(0xFF24526C);
+  static const Color _specialGrayColor = Color(0xFFCACCC7);
+  static const Color _darkOptionGrayColor = Color(0xFF2B2B2B);
+  static const double _selectedDayFontSize = 18.0;
+
+  static const List<String> _daysOfWeek = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
   final RealtimeDatabaseService _databaseService = RealtimeDatabaseService();
   late final Stream<List<ClassSchedule>> _classesStream;
   StreamSubscription<List<ClassSchedule>>? _classesSubscription;
   List<ClassSchedule> _latestClasses = [];
 
+  final LayerLink _dropdownLayerLink = LayerLink();
+  final GlobalKey _dropdownFieldKey = GlobalKey();
+  OverlayEntry? _dropdownOverlayEntry;
+  bool _isDropdownOpen = false;
+
+  late String _selectedDay;
   Timer? _reminderTimer;
   final Set<String> _notifiedClassKeys = {};
 
   @override
   void initState() {
     super.initState();
+    // Resets to the real current day whenever the app launches/restarts
+    _selectedDay = _getCurrentDayName();
     _classesStream = _databaseService.getClassesStream();
     _classesSubscription = _classesStream.listen((classes) {
       _latestClasses = classes;
@@ -35,6 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _removeDropdownOverlay(notifyState: false);
     _reminderTimer?.cancel();
     _classesSubscription?.cancel();
     super.dispose();
@@ -48,16 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _getCurrentDayName() {
-    const days = [
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday',
-    ];
-    return days[DateTime.now().weekday - 1];
+    return _daysOfWeek[DateTime.now().weekday - 1];
   }
 
   DateTime? _parseTodayStartTime(String formatted, DateTime now) {
@@ -132,6 +148,269 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _handleSeedDummyData(BuildContext context) async {
+    try {
+      await _databaseService.seedDummyData();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Seeded classes to Realtime Database.'),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Seed error: $e');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to seed classes: $e'),
+          ),
+        );
+      }
+    }
+  }
+
+  void _toggleDropdown(String currentToday) {
+    if (_isDropdownOpen) {
+      _removeDropdownOverlay();
+    } else {
+      _openDropdownOverlay(currentToday);
+    }
+  }
+
+  void _removeDropdownOverlay({bool notifyState = true}) {
+    _dropdownOverlayEntry?.remove();
+    _dropdownOverlayEntry = null;
+    if (notifyState && mounted) {
+      setState(() {
+        _isDropdownOpen = false;
+      });
+    } else {
+      _isDropdownOpen = false;
+    }
+  }
+
+  void _openDropdownOverlay(String currentToday) {
+    final renderBox =
+        _dropdownFieldKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null) return;
+
+    final fieldSize = renderBox.size;
+
+    _dropdownOverlayEntry = OverlayEntry(
+      builder: (overlayContext) {
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _removeDropdownOverlay,
+                child: const SizedBox.expand(),
+              ),
+            ),
+            CompositedTransformFollower(
+              link: _dropdownLayerLink,
+              showWhenUnlinked: false,
+              offset: Offset(0, fieldSize.height + 6),
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  width: fieldSize.width,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _specialGrayColor,
+                      width: 1.5,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: _specialGrayColor,
+                        offset: Offset(0, 5),
+                        blurRadius: 0,
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12.5),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: _daysOfWeek.map((day) {
+                        final isToday = day == currentToday;
+                        final isSelected = day == _selectedDay;
+
+                        return InkWell(
+                          onTap: () {
+                            setState(() {
+                              _selectedDay = day;
+                            });
+                            _removeDropdownOverlay();
+                          },
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            color: isSelected
+                                ? const Color(0xFFE6E7E4)
+                                : Colors.white,
+                            child: Center(
+                              child: Text(
+                                isToday ? '$day (current day)' : day,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontSize: 15,
+                                  fontWeight: isToday
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
+                                  color: _darkOptionGrayColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    Overlay.of(context).insert(_dropdownOverlayEntry!);
+    setState(() {
+      _isDropdownOpen = true;
+    });
+  }
+
+  Widget _buildSampleSeedPrompt(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 32),
+          child: IconButton(
+            tooltip: 'Seed Dummy Classes to Realtime Database',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            icon: const Icon(
+              Icons.cloud_upload,
+              size: 48,
+              color: _specialGrayColor,
+            ),
+            onPressed: () => _handleSeedDummyData(context),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 25),
+            child: GestureDetector(
+              onTap: () => _handleSeedDummyData(context),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 7, 14, 13),
+                decoration: const ShapeDecoration(
+                  color: Color(0xFFF4F5F2),
+                  shape: _SpeechBubbleShapeBorder(
+                    borderColor: _specialGrayColor,
+                    borderWidth: 1.5,
+                    cornerRadius: 12,
+                    tailWidth: 10,
+                    tailHeight: 7,
+                    tailOffsetX: 10,
+                  ),
+                ),
+                child: const Text(
+                  'Try with sample schedules?',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    height: 1.2,
+                    color: _azureLabelColor,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDaySelector(String currentToday) {
+    return CompositedTransformTarget(
+      link: _dropdownLayerLink,
+      child: GestureDetector(
+        onTap: () => _toggleDropdown(currentToday),
+        child: InputDecorator(
+          key: _dropdownFieldKey,
+          decoration: InputDecoration(
+            labelText: 'Classes Scheduled for Today:',
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            labelStyle: const TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: _selectedDayFontSize * 0.99,
+              fontWeight: FontWeight.w400,
+              color: Color.fromARGB(255, 171, 172, 169),
+            ),
+            filled: false,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 6,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(
+                color: _specialGrayColor,
+                width: 1.5,
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(
+                color: _specialGrayColor,
+                width: 1.5,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Center(
+                  child: Text(
+                    _selectedDay,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: _selectedDayFontSize,
+                      fontWeight: FontWeight.w600,
+                      color: Color.fromARGB(255, 143, 143, 143),
+                    ),
+                  ),
+                ),
+              ),
+              Icon(
+                _isDropdownOpen ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+                size: 44,
+                color: _specialGrayColor,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final today = _getCurrentDayName();
@@ -140,42 +419,46 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Classes Scheduled for Today ($today)'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: 96,
+        automaticallyImplyLeading: false,
+        titleSpacing: 16,
+        title: LayoutBuilder(
+          builder: (context, constraints) {
+            final dropdownWidth = ((constraints.maxWidth - 12) * 0.50)
+                .clamp(145.0, constraints.maxWidth * 0.55);
+
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _buildSampleSeedPrompt(context),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: SizedBox(
+                    width: dropdownWidth,
+                    child: _buildDaySelector(today),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(5),
           child: Divider(
-            height: 1,
-            thickness: 1,
-            color: colorScheme.outlineVariant,
+            height: 5,
+            thickness: 5,
+            color: _specialGrayColor,
           ),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Seed Dummy Classes to Realtime Database',
-            icon: const Icon(Icons.cloud_upload),
-            onPressed: () async {
-              try {
-                await _databaseService.seedDummyData();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Seeded classes to Realtime Database.'),
-                    ),
-                  );
-                }
-              } catch (e) {
-                debugPrint('Seed error: $e');
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Failed to seed classes: $e'),
-                    ),
-                  );
-                }
-              }
-            },
-          ),
-        ],
       ),
       body: StreamBuilder<List<ClassSchedule>>(
         stream: _classesStream,
@@ -194,6 +477,8 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }
           final allClasses = snapshot.data ?? [];
+          final selectedDayClasses =
+              allClasses.where((c) => c.dayOfWeek == _selectedDay).toList();
           final todaysClasses =
               allClasses.where((c) => c.dayOfWeek == today).toList();
 
@@ -208,7 +493,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       if (todaysClasses.isNotEmpty)
                         Card(
-                          color: colorScheme.primaryContainer,
+                          color: const Color.fromARGB(255, 143, 143, 143),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -217,32 +502,39 @@ class _HomeScreenState extends State<HomeScreen> {
                               horizontal: 18,
                               vertical: 12,
                             ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.alarm,
-                                  size: 48,
-                                  color: colorScheme.primary,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Center(
+                            child: SizedBox(
+                              height: 48,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  const Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Icon(
+                                      Icons.alarm,
+                                      size: 48,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 56,
+                                    ),
                                     child: Text(
                                       'Next Reminder: ${todaysClasses.first.subjectCode} at ${todaysClasses.first.startTime}',
                                       textAlign: TextAlign.center,
                                       style: textTheme.titleMedium?.copyWith(
-                                        color: colorScheme.onPrimaryContainer,
+                                        color: Colors.white,
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       const SizedBox(height: 12),
                       Expanded(
-                        child: todaysClasses.isEmpty
+                        child: selectedDayClasses.isEmpty
                             ? Center(
                                 child: Container(
                                   padding: const EdgeInsets.all(16),
@@ -256,7 +548,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: Text(
                                     allClasses.isEmpty
                                         ? 'No classes in Realtime Database yet. Tap the cloud upload icon to seed your classes.'
-                                        : 'No classes scheduled for $today.',
+                                        : 'No classes scheduled for $_selectedDay.',
                                     textAlign: TextAlign.center,
                                     style: textTheme.bodyMedium,
                                   ),
@@ -264,10 +556,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               )
                             : ListView.builder(
                                 padding: const EdgeInsets.only(bottom: 12),
-                                itemCount: todaysClasses.length,
+                                itemCount: selectedDayClasses.length,
                                 itemBuilder: (context, index) {
                                   return ScheduleCard(
-                                    schedule: todaysClasses[index],
+                                    schedule: selectedDayClasses[index],
+                                    showDayBadge: false,
+                                    showDecorativeCircles: true,
                                   );
                                 },
                               ),
@@ -314,6 +608,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           height: 50,
                           child: FilledButton.tonalIcon(
                             onPressed: () {
+                              _removeDropdownOverlay();
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -334,7 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
-                            icon: const Icon(Icons.calendar_view_week),
+                            icon: const Icon(Icons.calendar_view_week, size: 38),
                             label: const Text(
                               'View Weekly Schedule',
                               overflow: TextOverflow.ellipsis,
@@ -349,7 +644,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0xFF5C6B32),
+                            color: _oliveShadowColor,
                             offset: Offset(0, 5),
                             blurRadius: 0,
                           ),
@@ -359,6 +654,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 50,
                         child: FilledButton.icon(
                           onPressed: () {
+                            _removeDropdownOverlay();
                             Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -368,7 +664,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                           style: FilledButton.styleFrom(
                             backgroundColor: const Color(0xFFB8C694),
-                            foregroundColor: colorScheme.onPrimaryContainer,
+                            foregroundColor: _oliveShadowColor,
                             elevation: 0,
                             shadowColor: Colors.transparent,
                             padding: const EdgeInsets.symmetric(
@@ -382,7 +678,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          icon: const Icon(Icons.add),
+                          icon: const Icon(Icons.add, size: 38),
                           label: const Text('Add Class Schedule'),
                         ),
                       ),
@@ -396,4 +692,126 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _SpeechBubbleShapeBorder extends ShapeBorder {
+  final Color borderColor;
+  final double borderWidth;
+  final double cornerRadius;
+  final double tailWidth;
+  final double tailHeight;
+  final double tailOffsetX;
+
+  const _SpeechBubbleShapeBorder({
+    required this.borderColor,
+    this.borderWidth = 1.5,
+    this.cornerRadius = 12,
+    this.tailWidth = 10,
+    this.tailHeight = 7,
+    this.tailOffsetX = 16,
+  });
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.only(bottom: tailHeight);
+
+  Path _buildPath(Rect rect) {
+    final inset = borderWidth / 2;
+    final bodyRect = Rect.fromLTRB(
+      rect.left + inset,
+      rect.top + inset,
+      rect.right - inset,
+      rect.bottom - tailHeight - inset,
+    );
+
+    final r = cornerRadius.clamp(
+      0.0,
+      (bodyRect.width < bodyRect.height ? bodyRect.width : bodyRect.height) / 2,
+    );
+
+    final tailStartX = (bodyRect.left + tailOffsetX)
+        .clamp(bodyRect.left + r, bodyRect.right - r - tailWidth);
+    final tailTipX = tailStartX - (tailWidth * 0.25);
+    final tailEndX = tailStartX + tailWidth;
+    final tailTipY = (bodyRect.bottom + tailHeight).clamp(
+      bodyRect.bottom,
+      rect.bottom - inset,
+    );
+
+    final path = Path()
+      ..moveTo(bodyRect.left + r, bodyRect.top)
+      ..lineTo(bodyRect.right - r, bodyRect.top)
+      ..quadraticBezierTo(
+        bodyRect.right,
+        bodyRect.top,
+        bodyRect.right,
+        bodyRect.top + r,
+      )
+      ..lineTo(bodyRect.right, bodyRect.bottom - r)
+      ..quadraticBezierTo(
+        bodyRect.right,
+        bodyRect.bottom,
+        bodyRect.right - r,
+        bodyRect.bottom,
+      )
+      ..lineTo(tailEndX, bodyRect.bottom)
+      ..quadraticBezierTo(
+        tailStartX + (tailWidth * 0.55),
+        tailTipY - (tailHeight * 0.15),
+        tailTipX,
+        tailTipY,
+      )
+      ..quadraticBezierTo(
+        tailStartX + (tailWidth * 0.05),
+        bodyRect.bottom + (tailHeight * 0.35),
+        tailStartX,
+        bodyRect.bottom,
+      )
+      ..lineTo(bodyRect.left + r, bodyRect.bottom)
+      ..quadraticBezierTo(
+        bodyRect.left,
+        bodyRect.bottom,
+        bodyRect.left,
+        bodyRect.bottom - r,
+      )
+      ..lineTo(bodyRect.left, bodyRect.top + r)
+      ..quadraticBezierTo(
+        bodyRect.left,
+        bodyRect.top,
+        bodyRect.left + r,
+        bodyRect.top,
+      )
+      ..close();
+
+    return path;
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _buildPath(rect);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      _buildPath(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (borderWidth <= 0) return;
+    final paint = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = borderWidth
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(_buildPath(rect), paint);
+  }
+
+  @override
+  ShapeBorder scale(double t) => _SpeechBubbleShapeBorder(
+        borderColor: borderColor,
+        borderWidth: borderWidth * t,
+        cornerRadius: cornerRadius * t,
+        tailWidth: tailWidth * t,
+        tailHeight: tailHeight * t,
+        tailOffsetX: tailOffsetX * t,
+      );
 }

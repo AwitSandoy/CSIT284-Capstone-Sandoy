@@ -3,22 +3,124 @@ import '../models/class_schedule.dart';
 
 class ScheduleCard extends StatelessWidget {
   final ClassSchedule schedule;
+  final bool showDayBadge;
+  final bool showDecorativeCircles;
 
-  const ScheduleCard({super.key, required this.schedule});
+  static const Color _dropdownTextGray = Color.fromARGB(255, 143, 143, 143);
+
+  const ScheduleCard({
+    super.key,
+    required this.schedule,
+    this.showDayBadge = true,
+    this.showDecorativeCircles = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final baseSubtitleStyle = textTheme.bodyMedium?.copyWith(
+    final baseDetailStyle = textTheme.bodyMedium?.copyWith(
           color: colorScheme.onSurfaceVariant,
           fontFamily: 'Calibri',
           fontWeight: FontWeight.normal,
         ) ??
-        const TextStyle(
+        TextStyle(
+          color: colorScheme.onSurfaceVariant,
           fontFamily: 'Calibri',
           fontWeight: FontWeight.normal,
         );
+
+    final cardContent = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (showDayBadge) ...[
+            CircleAvatar(
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
+              child: Text(
+                schedule.dayOfWeek.substring(0, 3).toUpperCase(),
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${schedule.subjectCode}: ${schedule.subjectName}',
+                  textAlign: TextAlign.center,
+                  style: textTheme.titleMedium?.copyWith(
+                    color: _dropdownTextGray,
+                    fontFamily: 'Poppins',
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                RichText(
+                  text: TextSpan(
+                    style: baseDetailStyle,
+                    children: [
+                      const TextSpan(
+                        text: 'Instructor: ',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      TextSpan(text: schedule.instructor),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Flexible(
+                      child: RichText(
+                        text: TextSpan(
+                          style: baseDetailStyle,
+                          children: [
+                            const TextSpan(
+                              text: 'Time: ',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            TextSpan(
+                              text: '${schedule.startTime} - ${schedule.endTime}',
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    RichText(
+                      textAlign: TextAlign.right,
+                      text: TextSpan(
+                        style: baseDetailStyle,
+                        children: [
+                          const TextSpan(
+                            text: 'Room: ',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          TextSpan(text: schedule.room),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
 
     return Card(
       color: colorScheme.surface,
@@ -29,52 +131,67 @@ class ScheduleCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
-      child: ListTile(
-        titleAlignment: ListTileTitleAlignment.center,
-        leading: CircleAvatar(
-          backgroundColor: colorScheme.primary,
-          foregroundColor: colorScheme.onPrimary,
-          child: Text(
-            schedule.dayOfWeek.substring(0, 3).toUpperCase(),
-            style: const TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        title: Text(
-          '${schedule.subjectCode}: ${schedule.subjectName}',
-          style: textTheme.titleMedium?.copyWith(
-            color: colorScheme.onSurface,
-            fontFamily: 'Poppins',
-            fontWeight: FontWeight.normal,
-          ),
-        ),
-        subtitle: RichText(
-          text: TextSpan(
-            style: baseSubtitleStyle,
-            children: [
-              const TextSpan(
-                text: 'Instructor: ',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              TextSpan(text: '${schedule.instructor}\n'),
-              const TextSpan(
-                text: 'Time: ',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              TextSpan(text: '${schedule.startTime} - ${schedule.endTime}\n'),
-              const TextSpan(
-                text: 'Room: ',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              TextSpan(text: schedule.room),
-            ],
-          ),
-        ),
-        isThreeLine: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(13),
+        child: showDecorativeCircles
+            ? Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _CardCornerCirclesPainter(
+                        topRightColor:
+                            colorScheme.primaryContainer.withValues(alpha: 0.35),
+                        bottomLeftColor:
+                            _dropdownTextGray.withValues(alpha: 0.12),
+                      ),
+                    ),
+                  ),
+                  cardContent,
+                ],
+              )
+            : cardContent,
       ),
     );
+  }
+}
+
+class _CardCornerCirclesPainter extends CustomPainter {
+  final Color topRightColor;
+  final Color bottomLeftColor;
+
+  const _CardCornerCirclesPainter({
+    required this.topRightColor,
+    required this.bottomLeftColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final topRightPaint = Paint()
+      ..color = topRightColor
+      ..style = PaintingStyle.fill;
+
+    final bottomLeftPaint = Paint()
+      ..color = bottomLeftColor
+      ..style = PaintingStyle.fill;
+
+    // Moved inward toward the middle from the right side
+    canvas.drawCircle(
+      Offset(size.width * 0.78, -12),
+      size.height * 1.15,
+      topRightPaint,
+    );
+
+    // Lower-left large sweeping circle rising from the bottom-left corner
+    canvas.drawCircle(
+      Offset(size.width * 0.14, size.height + 36),
+      size.height * 1.05,
+      bottomLeftPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CardCornerCirclesPainter oldDelegate) {
+    return oldDelegate.topRightColor != topRightColor ||
+        oldDelegate.bottomLeftColor != bottomLeftColor;
   }
 }
