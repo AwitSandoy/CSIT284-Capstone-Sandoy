@@ -3,13 +3,22 @@ import '../models/class_schedule.dart';
 import '../models/realtime_database_service.dart';
 import 'class_form_screen.dart';
 
-class TimetableScreen extends StatelessWidget {
+class TimetableScreen extends StatefulWidget {
   const TimetableScreen({super.key});
 
+  @override
+  State<TimetableScreen> createState() => _TimetableScreenState();
+}
+
+class _TimetableScreenState extends State<TimetableScreen> {
   static const Color _oliveShadowColor = Color(0xFF5C6B32);
   static const Color _addButtonFillColor = Color(0xFFB8C694);
   static const Color _headerAzureColor = Color(0xFF24526C);
   static const Color _headerDividerBlue = Color(0xFFC8DCE8);
+
+  // Matches the Home screen Reminder card darkish-gray & Schedule card cut-off circle light-gray
+  static const Color _darkGrayColor = Color.fromARGB(255, 143, 143, 143);
+  static const Color _lightGrayColor = Color(0xFFCACCC7);
 
   static const List<String> _dayOrder = [
     'Monday',
@@ -20,12 +29,288 @@ class TimetableScreen extends StatelessWidget {
     'Saturday',
   ];
 
-  Future<void> _confirmDeleteClass(
-    BuildContext context,
-    RealtimeDatabaseService databaseService,
-    ClassSchedule item,
-  ) async {
+  final RealtimeDatabaseService _databaseService = RealtimeDatabaseService();
+  final LayerLink _filterDropdownLink = LayerLink();
+  final GlobalKey _filterButtonKey = GlobalKey();
+  OverlayEntry? _filterDropdownEntry;
+  bool _isFilterDropdownOpen = false;
+  late final Set<String> _selectedFilterDays;
+
+  bool _isSelectionMode = false;
+  final Set<String> _selectedIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedFilterDays = {_getDefaultFilterDay()};
+  }
+
+  @override
+  void dispose() {
+    _removeFilterDropdownOverlay(notifyState: false);
+    super.dispose();
+  }
+
+  String _getDefaultFilterDay() {
+    const allWeekdays = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    final todayName = allWeekdays[DateTime.now().weekday - 1];
+    if (_dayOrder.contains(todayName)) {
+      return todayName;
+    }
+    return 'Monday';
+  }
+
+  void _toggleFilterDropdown() {
+    if (_isFilterDropdownOpen) {
+      _removeFilterDropdownOverlay();
+    } else {
+      _openFilterDropdownOverlay();
+    }
+  }
+
+  void _removeFilterDropdownOverlay({bool notifyState = true}) {
+    _filterDropdownEntry?.remove();
+    _filterDropdownEntry = null;
+    if (notifyState && mounted) {
+      setState(() {
+        _isFilterDropdownOpen = false;
+      });
+    } else {
+      _isFilterDropdownOpen = false;
+    }
+  }
+
+  void _toggleFilterDay(String day) {
+    setState(() {
+      if (_selectedFilterDays.contains(day)) {
+        // Keep at least one day selected so the user cannot deselect everything
+        if (_selectedFilterDays.length > 1) {
+          _selectedFilterDays.remove(day);
+        }
+      } else {
+        _selectedFilterDays.add(day);
+      }
+      // Drop any selected deletion IDs that are no longer visible in the filtered list
+      _selectedIds.clear();
+    });
+    _filterDropdownEntry?.markNeedsBuild();
+  }
+
+  void _resetFilterToToday() {
+    final defaultDay = _getDefaultFilterDay();
+    setState(() {
+      _selectedFilterDays
+        ..clear()
+        ..add(defaultDay);
+      _selectedIds.clear();
+    });
+    _filterDropdownEntry?.markNeedsBuild();
+  }
+
+  void _openFilterDropdownOverlay() {
+    final renderBox =
+        _filterButtonKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null) return;
+
+    const double menuWidth = 190.0;
+    const double horizontalGap = 12.0;
+
+    _filterDropdownEntry = OverlayEntry(
+      builder: (overlayContext) {
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _removeFilterDropdownOverlay,
+                child: const SizedBox.expand(),
+              ),
+            ),
+            CompositedTransformFollower(
+              link: _filterDropdownLink,
+              showWhenUnlinked: false,
+              targetAnchor: Alignment.bottomLeft,
+              followerAnchor: Alignment.bottomRight,
+              offset: const Offset(-horizontalGap, 130),
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  width: menuWidth,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: _headerAzureColor,
+                      width: 1.5,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: _headerAzureColor,
+                        offset: Offset(0, 5),
+                        blurRadius: 0,
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14.5),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Builder(
+                          builder: (context) {
+                            final defaultDay = _getDefaultFilterDay();
+                            final isAlreadyDefault =
+                                _selectedFilterDays.length == 1 &&
+                                    _selectedFilterDays.contains(defaultDay);
+
+                            return InkWell(
+                              onTap:
+                                  isAlreadyDefault ? null : _resetFilterToToday,
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 11,
+                                ),
+                                color: Colors.white,
+                                child: Text(
+                                  'Clear Selection',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isAlreadyDefault
+                                        ? _headerAzureColor.withValues(
+                                            alpha: 0.45,
+                                          )
+                                        : _headerAzureColor,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        const Divider(
+                          height: 1,
+                          thickness: 1.5,
+                          color: _headerDividerBlue,
+                        ),
+                        ..._dayOrder.map((day) {
+                          final isSelected = _selectedFilterDays.contains(day);
+                          return InkWell(
+                            onTap: () => _toggleFilterDay(day),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
+                              ),
+                              color: isSelected
+                                  ? const Color(0xFFE4EFF6)
+                                  : Colors.white,
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? _headerAzureColor
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: _headerAzureColor,
+                                        width: 1.8,
+                                      ),
+                                    ),
+                                    child: isSelected
+                                        ? const Icon(
+                                            Icons.check,
+                                            size: 15,
+                                            color: Colors.white,
+                                          )
+                                        : null,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      day,
+                                      style: TextStyle(
+                                        fontFamily: 'Poppins',
+                                        fontSize: 14,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: _headerAzureColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    Overlay.of(context).insert(_filterDropdownEntry!);
+    setState(() {
+      _isFilterDropdownOpen = true;
+    });
+  }
+
+  void _enterSelectionMode() {
+    _removeFilterDropdownOverlay();
+    setState(() {
+      _isSelectionMode = true;
+      _selectedIds.clear();
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _isSelectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  Future<void> _confirmDeleteSelected(List<ClassSchedule> allClasses) async {
+    final selectedClasses =
+        allClasses.where((c) => _selectedIds.contains(c.id)).toList();
+    if (selectedClasses.isEmpty) return;
+
     final colorScheme = Theme.of(context).colorScheme;
+    final String promptText = selectedClasses.length == 1
+        ? 'Are you sure you want to delete ${selectedClasses.first.subjectCode} (${selectedClasses.first.dayOfWeek})?'
+        : 'Are you sure you want to delete these ${selectedClasses.length} selected class schedules?';
+
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -34,13 +319,16 @@ class TimetableScreen extends StatelessWidget {
           style: TextStyle(fontFamily: 'Poppins'),
         ),
         content: Text(
-          'Are you sure you want to delete ${item.subjectCode} (${item.dayOfWeek})?',
+          promptText,
           style: const TextStyle(fontFamily: 'Calibri'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('No', style: TextStyle(fontFamily: 'Poppins')),
+            child: const Text(
+              'No',
+              style: TextStyle(fontFamily: 'Poppins'),
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -48,19 +336,28 @@ class TimetableScreen extends StatelessWidget {
               backgroundColor: colorScheme.primary,
               foregroundColor: colorScheme.onPrimary,
             ),
-            child: const Text('Yes', style: TextStyle(fontFamily: 'Poppins')),
+            child: const Text(
+              'Yes',
+              style: TextStyle(fontFamily: 'Poppins'),
+            ),
           ),
         ],
       ),
     );
 
     if (shouldDelete == true) {
-      await databaseService.deleteClass(item.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Deleted ${item.subjectCode} from schedule.')),
-        );
+      for (final item in selectedClasses) {
+        await _databaseService.deleteClass(item.id);
       }
+      if (!mounted) return;
+      final deletedCount = selectedClasses.length;
+      final deletedLabel = deletedCount == 1
+          ? 'Deleted ${selectedClasses.first.subjectCode} from schedule.'
+          : 'Deleted $deletedCount schedules from timetable.';
+      _exitSelectionMode();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(deletedLabel)),
+      );
     }
   }
 
@@ -77,7 +374,10 @@ class TimetableScreen extends StatelessWidget {
               children: [
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () => Navigator.pop(context),
+                  onTap: () {
+                    _removeFilterDropdownOverlay(notifyState: false);
+                    Navigator.pop(context);
+                  },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 4,
@@ -125,220 +425,441 @@ class TimetableScreen extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 2.5, thickness: 5, color: _headerDividerBlue),
+          const Divider(
+            height: 2.5,
+            thickness: 5,
+            color: _headerDividerBlue,
+          ),
         ],
       ),
     );
   }
 
+  Widget _buildSelectionCheckbox(bool isSelected) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      width: 26,
+      height: 26,
+      decoration: BoxDecoration(
+        color: isSelected ? _darkGrayColor : Colors.transparent,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: _darkGrayColor,
+          width: 2,
+        ),
+      ),
+      child: isSelected
+          ? const Icon(
+              Icons.check,
+              size: 18,
+              color: Colors.white,
+            )
+          : null,
+    );
+  }
+
+  Widget _buildFloatingActionControls(List<ClassSchedule> filteredClasses) {
+    final hasSelection = _selectedIds.isNotEmpty;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        CompositedTransformTarget(
+          link: _filterDropdownLink,
+          child: DecoratedBox(
+            key: _filterButtonKey,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: const [
+                BoxShadow(
+                  color: _headerAzureColor,
+                  offset: Offset(0, 5),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            child: FloatingActionButton(
+              heroTag: 'filter_timetable_fab',
+              onPressed: _toggleFilterDropdown,
+              backgroundColor: _headerDividerBlue,
+              foregroundColor: _headerAzureColor,
+              elevation: 0,
+              focusElevation: 0,
+              hoverElevation: 0,
+              highlightElevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(
+                Icons.filter_alt,
+                size: 34,
+                color: _headerAzureColor,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (_isSelectionMode) ...[
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: _darkGrayColor,
+                      offset: Offset(0, 5),
+                      blurRadius: 0,
+                    ),
+                  ],
+                ),
+                child: SizedBox(
+                  height: 46,
+                  child: FilledButton(
+                    onPressed: _exitSelectionMode,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: _darkGrayColor,
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      side: const BorderSide(
+                        color: _darkGrayColor,
+                        width: 1.5,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: _darkGrayColor,
+                      offset: Offset(0, 5),
+                      blurRadius: 0,
+                    ),
+                  ],
+                ),
+                child: SizedBox(
+                  height: 46,
+                  child: FilledButton.icon(
+                    onPressed: hasSelection
+                        ? () => _confirmDeleteSelected(filteredClasses)
+                        : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _lightGrayColor,
+                      foregroundColor: _darkGrayColor,
+                      disabledBackgroundColor:
+                          _lightGrayColor.withValues(alpha: 0.65),
+                      disabledForegroundColor:
+                          _darkGrayColor.withValues(alpha: 0.55),
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    icon: const Icon(Icons.delete, size: 22),
+                    label: const Text('Delete'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ] else ...[
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: const [
+                BoxShadow(
+                  color: _darkGrayColor,
+                  offset: Offset(0, 5),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            child: FloatingActionButton(
+              heroTag: 'delete_timetable_fab',
+              onPressed: filteredClasses.isEmpty ? null : _enterSelectionMode,
+              backgroundColor: _lightGrayColor,
+              foregroundColor: _darkGrayColor,
+              elevation: 0,
+              focusElevation: 0,
+              hoverElevation: 0,
+              highlightElevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(
+                Icons.delete,
+                size: 34,
+                color: _darkGrayColor,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [
+              BoxShadow(
+                color: _oliveShadowColor,
+                offset: Offset(0, 5),
+                blurRadius: 0,
+              ),
+            ],
+          ),
+          child: FloatingActionButton(
+            heroTag: 'add_timetable_fab',
+            onPressed: () {
+              _removeFilterDropdownOverlay();
+              if (_isSelectionMode) {
+                _exitSelectionMode();
+              }
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ClassFormScreen(
+                    returnLabel: 'Return to Timetable',
+                  ),
+                ),
+              );
+            },
+            backgroundColor: _addButtonFillColor,
+            foregroundColor: _oliveShadowColor,
+            elevation: 0,
+            focusElevation: 0,
+            hoverElevation: 0,
+            highlightElevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Icon(
+              Icons.add,
+              size: 38,
+              color: _oliveShadowColor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final databaseService = RealtimeDatabaseService();
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final baseSubtitleStyle =
-        textTheme.bodyMedium?.copyWith(
+    final baseSubtitleStyle = textTheme.bodyMedium?.copyWith(
           color: colorScheme.onSurfaceVariant,
           fontWeight: FontWeight.normal,
         ) ??
         const TextStyle(fontWeight: FontWeight.normal);
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      floatingActionButton: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: const [
-            BoxShadow(
-              color: _oliveShadowColor,
-              offset: Offset(0, 5),
-              blurRadius: 0,
-            ),
-          ],
-        ),
-        child: FloatingActionButton(
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    const ClassFormScreen(returnLabel: 'Return to Timetable'),
+    return StreamBuilder<List<ClassSchedule>>(
+      stream: _databaseService.getClassesStream(),
+      builder: (context, snapshot) {
+        final allClasses = List<ClassSchedule>.from(snapshot.data ?? []);
+        final filteredClasses = allClasses
+            .where((c) => _selectedFilterDays.contains(c.dayOfWeek))
+            .toList()
+          ..sort((a, b) => _dayOrder
+              .indexOf(a.dayOfWeek)
+              .compareTo(_dayOrder.indexOf(b.dayOfWeek)));
+
+        return Scaffold(
+          backgroundColor: Colors.white,
+          floatingActionButton: _buildFloatingActionControls(filteredClasses),
+          body: Column(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: _buildHeaderBar(context, textTheme),
               ),
-            );
-          },
-          backgroundColor: _addButtonFillColor,
-          foregroundColor: _oliveShadowColor,
-          elevation: 0,
-          focusElevation: 0,
-          hoverElevation: 0,
-          highlightElevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Icon(Icons.add, size: 38, color: _oliveShadowColor),
-        ),
-      ),
-      body: Column(
-        children: [
-          SafeArea(bottom: false, child: _buildHeaderBar(context, textTheme)),
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFFD2DCB6),
-                    Color(0xFFD9D9D9),
-                    Color(0xFF24526C),
-                  ],
-                ),
-              ),
-              child: StreamBuilder<List<ClassSchedule>>(
-                stream: databaseService.getClassesStream(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return Center(
-                      child: CircularProgressIndicator(
-                        color: colorScheme.primary,
-                      ),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        'Error: ${snapshot.error}',
-                        style: textTheme.bodyMedium,
-                      ),
-                    );
-                  }
-                  final classes = List<ClassSchedule>.from(snapshot.data ?? []);
-                  if (classes.isEmpty) {
-                    return Center(
-                      child: Container(
-                        margin: const EdgeInsets.all(16),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: colorScheme.outlineVariant),
-                        ),
-                        child: Text(
-                          'No classes found in Realtime Database.',
-                          style: textTheme.bodyMedium,
-                        ),
-                      ),
-                    );
-                  }
-                  classes.sort(
-                    (a, b) => _dayOrder
-                        .indexOf(a.dayOfWeek)
-                        .compareTo(_dayOrder.indexOf(b.dayOfWeek)),
-                  );
-                  return ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                    itemCount: classes.length,
-                    itemBuilder: (context, index) {
-                      final item = classes[index];
-                      return Card(
-                        color: colorScheme.surface,
-                        surfaceTintColor: Colors.transparent,
-                        elevation: 0,
-                        margin: const EdgeInsets.symmetric(vertical: 6),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(color: colorScheme.outlineVariant),
-                        ),
-                        child: ListTile(
-                          titleAlignment: ListTileTitleAlignment.center,
-                          leading: CircleAvatar(
-                            backgroundColor: colorScheme.primaryContainer,
-                            foregroundColor: colorScheme.onPrimaryContainer,
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [
+                        Color(0xFFC8DCE8),
+                        Colors.white,
+                      ],
+                    ),
+                  ),
+                  child: Builder(
+                    builder: (context) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return Center(
+                          child: CircularProgressIndicator(
+                            color: colorScheme.primary,
+                          ),
+                        );
+                      }
+                      if (snapshot.hasError) {
+                        return Center(
+                          child: Text(
+                            'Error: ${snapshot.error}',
+                            style: textTheme.bodyMedium,
+                          ),
+                        );
+                      }
+                      if (allClasses.isEmpty) {
+                        return Center(
+                          child: Container(
+                            margin: const EdgeInsets.all(16),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: colorScheme.outlineVariant,
+                              ),
+                            ),
                             child: Text(
-                              item.dayOfWeek.substring(0, 3).toUpperCase(),
-                              style: const TextStyle(
-                                fontFamily: 'Poppins',
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                              'No classes found in Realtime Database.',
+                              style: textTheme.bodyMedium,
+                            ),
+                          ),
+                        );
+                      }
+                      if (filteredClasses.isEmpty) {
+                        return Center(
+                          child: Container(
+                            margin: const EdgeInsets.all(16),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: colorScheme.outlineVariant,
                               ),
                             ),
-                          ),
-                          title: Text(
-                            '${item.subjectCode} (${item.dayOfWeek})',
-                            style: textTheme.titleMedium?.copyWith(
-                              color: colorScheme.onSurface,
+                            child: Text(
+                              'No classes scheduled for the selected day filter.',
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodyMedium,
                             ),
                           ),
-                          subtitle: RichText(
-                            text: TextSpan(
-                              style: baseSubtitleStyle,
-                              children: [
-                                TextSpan(text: '${item.subjectName}\n'),
-                                TextSpan(
-                                  text: '${item.startTime} - ${item.endTime} ',
-                                ),
-                                const TextSpan(
-                                  text: 'at',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                TextSpan(text: ' ${item.room} '),
-                                const TextSpan(
-                                  text: 'by',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                TextSpan(text: ' ${item.instructor}'),
-                              ],
+                        );
+                      }
+
+                      return ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 230),
+                        itemCount: filteredClasses.length,
+                        itemBuilder: (context, index) {
+                          final item = filteredClasses[index];
+                          final isSelected = _selectedIds.contains(item.id);
+
+                          return Card(
+                            color: colorScheme.surface,
+                            surfaceTintColor: Colors.transparent,
+                            elevation: 0,
+                            margin: const EdgeInsets.symmetric(vertical: 6),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: _isSelectionMode && isSelected
+                                    ? _darkGrayColor
+                                    : colorScheme.outlineVariant,
+                                width: _isSelectionMode && isSelected ? 1.5 : 1,
+                              ),
                             ),
-                          ),
-                          isThreeLine: true,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Edit Schedule',
-                                iconSize: 32,
-                                visualDensity: VisualDensity.compact,
-                                icon: Icon(
-                                  Icons.edit,
-                                  color: colorScheme.primary,
+                            child: ListTile(
+                              onTap: _isSelectionMode
+                                  ? () => _toggleSelection(item.id)
+                                  : null,
+                              titleAlignment: ListTileTitleAlignment.center,
+                              leading: _isSelectionMode
+                                  ? _buildSelectionCheckbox(isSelected)
+                                  : null,
+                              title: Text(
+                                '${item.subjectCode} (${item.dayOfWeek})',
+                                style: textTheme.titleMedium?.copyWith(
+                                  color: colorScheme.onSurface,
                                 ),
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          ClassFormScreen(existingClass: item),
+                              ),
+                              subtitle: RichText(
+                                text: TextSpan(
+                                  style: baseSubtitleStyle,
+                                  children: [
+                                    TextSpan(text: '${item.subjectName}\n'),
+                                    TextSpan(
+                                      text:
+                                          '${item.startTime} - ${item.endTime} ',
                                     ),
-                                  );
-                                },
-                              ),
-                              IconButton(
-                                tooltip: 'Delete Schedule',
-                                iconSize: 32,
-                                visualDensity: VisualDensity.compact,
-                                icon: const Icon(
-                                  Icons.delete,
-                                  color: Color(0xFFD2DCB6),
+                                    const TextSpan(
+                                      text: 'at',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    TextSpan(text: ' ${item.room} '),
+                                    const TextSpan(
+                                      text: 'by',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    TextSpan(text: ' ${item.instructor}'),
+                                  ],
                                 ),
-                                onPressed: () => _confirmDeleteClass(
-                                  context,
-                                  databaseService,
-                                  item,
-                                ),
                               ),
-                            ],
-                          ),
-                        ),
+                              isThreeLine: true,
+                              trailing: _isSelectionMode
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Edit Schedule',
+                                      iconSize: 32,
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(
+                                        Icons.edit,
+                                        color: colorScheme.primary,
+                                      ),
+                                      onPressed: () {
+                                        _removeFilterDropdownOverlay();
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => ClassFormScreen(
+                                              existingClass: item,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                            ),
+                          );
+                        },
                       );
                     },
-                  );
-                },
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
