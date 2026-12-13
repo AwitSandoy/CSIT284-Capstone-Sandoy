@@ -19,6 +19,8 @@ class _TimetableScreenState extends State<TimetableScreen> {
   // Matches the Home screen Reminder card darkish-gray & Schedule card cut-off circle light-gray
   static const Color _darkGrayColor = Color.fromARGB(255, 143, 143, 143);
   static const Color _lightGrayColor = Color(0xFFCACCC7);
+  static const Color _cardCutOffGreen = Color(0xFFD2DCB6);
+  static const Color _cardTitleMuted = Color(0xFF75827A);
 
   static const List<String> _dayOrder = [
     'Monday',
@@ -91,14 +93,12 @@ class _TimetableScreenState extends State<TimetableScreen> {
   void _toggleFilterDay(String day) {
     setState(() {
       if (_selectedFilterDays.contains(day)) {
-        // Keep at least one day selected so the user cannot deselect everything
         if (_selectedFilterDays.length > 1) {
           _selectedFilterDays.remove(day);
         }
       } else {
         _selectedFilterDays.add(day);
       }
-      // Drop any selected deletion IDs that are no longer visible in the filtered list
       _selectedIds.clear();
     });
     _filterDropdownEntry?.markNeedsBuild();
@@ -458,6 +458,214 @@ class _TimetableScreenState extends State<TimetableScreen> {
     );
   }
 
+  Widget _buildTimetableScheduleCard(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ClassSchedule item,
+    bool isSelected,
+  ) {
+    const labelStyle = TextStyle(
+      fontFamily: 'Calibri',
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+      color: Color(0xFF3A3A3A),
+    );
+    const valueStyle = TextStyle(
+      fontFamily: 'Calibri',
+      fontSize: 15,
+      fontWeight: FontWeight.w400,
+      color: Color(0xFF3A3A3A),
+    );
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: _isSelectionMode && isSelected
+              ? _darkGrayColor
+              : const Color(0xFFD6D8D4),
+          width: _isSelectionMode && isSelected ? 1.8 : 1.2,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: _isSelectionMode ? () => _toggleSelection(item.id) : null,
+            child: Stack(
+              children: [
+                Positioned(
+                  left: -34,
+                  bottom: -32,
+                  child: Container(
+                    width: 132,
+                    height: 132,
+                    decoration: BoxDecoration(
+                      color: _lightGrayColor.withValues(alpha: 0.35),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: -36,
+                  top: -42,
+                  child: Container(
+                    width: 176,
+                    height: 176,
+                    decoration: BoxDecoration(
+                      color: _cardCutOffGreen.withValues(alpha: 0.45),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      if (_isSelectionMode) ...[
+                        _buildSelectionCheckbox(isSelected),
+                        const SizedBox(width: 14),
+                      ],
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${item.subjectCode}: ${item.subjectName}',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600,
+                                color: _cardTitleMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      RichText(
+                                        text: TextSpan(
+                                          children: [
+                                            const TextSpan(
+                                              text: 'Instructor: ',
+                                              style: labelStyle,
+                                            ),
+                                            TextSpan(
+                                              text: item.instructor,
+                                              style: valueStyle,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      RichText(
+                                        text: TextSpan(
+                                          children: [
+                                            const TextSpan(
+                                              text: 'Time: ',
+                                              style: labelStyle,
+                                            ),
+                                            TextSpan(
+                                              text:
+                                                  '${item.startTime} - ${item.endTime}',
+                                              style: valueStyle,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (!_isSelectionMode) ...[
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: () {
+                                          _removeFilterDropdownOverlay();
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => ClassFormScreen(
+                                                existingClass: item,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(2),
+                                          child: Icon(
+                                            Icons.edit,
+                                            size: 24,
+                                            color: colorScheme.primary,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                    ],
+                                    RichText(
+                                      textAlign: TextAlign.right,
+                                      text: TextSpan(
+                                        children: [
+                                          const TextSpan(
+                                            text: 'Day: ',
+                                            style: labelStyle,
+                                          ),
+                                          TextSpan(
+                                            text: item.dayOfWeek,
+                                            style: valueStyle,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    RichText(
+                                      textAlign: TextAlign.right,
+                                      text: TextSpan(
+                                        children: [
+                                          const TextSpan(
+                                            text: 'Room: ',
+                                            style: labelStyle,
+                                          ),
+                                          TextSpan(
+                                            text: item.room,
+                                            style: valueStyle,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFloatingActionControls(List<ClassSchedule> filteredClasses) {
     final hasSelection = _selectedIds.isNotEmpty;
 
@@ -668,11 +876,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final baseSubtitleStyle = textTheme.bodyMedium?.copyWith(
-          color: colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.normal,
-        ) ??
-        const TextStyle(fontWeight: FontWeight.normal);
 
     return StreamBuilder<List<ClassSchedule>>(
       stream: _databaseService.getClassesStream(),
@@ -770,85 +973,11 @@ class _TimetableScreenState extends State<TimetableScreen> {
                         itemBuilder: (context, index) {
                           final item = filteredClasses[index];
                           final isSelected = _selectedIds.contains(item.id);
-
-                          return Card(
-                            color: colorScheme.surface,
-                            surfaceTintColor: Colors.transparent,
-                            elevation: 0,
-                            margin: const EdgeInsets.symmetric(vertical: 6),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(
-                                color: _isSelectionMode && isSelected
-                                    ? _darkGrayColor
-                                    : colorScheme.outlineVariant,
-                                width: _isSelectionMode && isSelected ? 1.5 : 1,
-                              ),
-                            ),
-                            child: ListTile(
-                              onTap: _isSelectionMode
-                                  ? () => _toggleSelection(item.id)
-                                  : null,
-                              titleAlignment: ListTileTitleAlignment.center,
-                              leading: _isSelectionMode
-                                  ? _buildSelectionCheckbox(isSelected)
-                                  : null,
-                              title: Text(
-                                '${item.subjectCode} (${item.dayOfWeek})',
-                                style: textTheme.titleMedium?.copyWith(
-                                  color: colorScheme.onSurface,
-                                ),
-                              ),
-                              subtitle: RichText(
-                                text: TextSpan(
-                                  style: baseSubtitleStyle,
-                                  children: [
-                                    TextSpan(text: '${item.subjectName}\n'),
-                                    TextSpan(
-                                      text:
-                                          '${item.startTime} - ${item.endTime} ',
-                                    ),
-                                    const TextSpan(
-                                      text: 'at',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    TextSpan(text: ' ${item.room} '),
-                                    const TextSpan(
-                                      text: 'by',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    TextSpan(text: ' ${item.instructor}'),
-                                  ],
-                                ),
-                              ),
-                              isThreeLine: true,
-                              trailing: _isSelectionMode
-                                  ? null
-                                  : IconButton(
-                                      tooltip: 'Edit Schedule',
-                                      iconSize: 32,
-                                      visualDensity: VisualDensity.compact,
-                                      icon: Icon(
-                                        Icons.edit,
-                                        color: colorScheme.primary,
-                                      ),
-                                      onPressed: () {
-                                        _removeFilterDropdownOverlay();
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => ClassFormScreen(
-                                              existingClass: item,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                            ),
+                          return _buildTimetableScheduleCard(
+                            context,
+                            colorScheme,
+                            item,
+                            isSelected,
                           );
                         },
                       );
