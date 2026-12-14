@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../models/class_schedule.dart';
 import '../models/realtime_database_service.dart';
@@ -20,6 +21,13 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color _darkOptionGrayColor = Color(0xFF2B2B2B);
   static const double _selectedDayFontSize = 18.0;
 
+  static const List<String> _sundayQuoteAssets = [
+    'assets/NelsonMandela_quote_1.png',
+    'assets/NelsonMandela_quote_2.png',
+    'assets/NelsonMandela_quote_3.jpg',
+    'assets/NelsonMandela_quote_4.jpg',
+  ];
+
   static const List<String> _daysOfWeek = [
     'Monday',
     'Tuesday',
@@ -31,6 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   final RealtimeDatabaseService _databaseService = RealtimeDatabaseService();
+  final Random _random = Random();
   late final Stream<List<ClassSchedule>> _classesStream;
   StreamSubscription<List<ClassSchedule>>? _classesSubscription;
   List<ClassSchedule> _latestClasses = [];
@@ -41,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isDropdownOpen = false;
 
   late String _selectedDay;
+  late String _activeSundayAsset;
   Timer? _reminderTimer;
   final Set<String> _notifiedClassKeys = {};
 
@@ -48,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _selectedDay = _getCurrentDayName();
+    _activeSundayAsset = _pickRandomSundayAsset();
     _classesStream = _databaseService.getClassesStream();
     _classesSubscription = _classesStream.listen((classes) {
       _latestClasses = classes;
@@ -64,11 +75,25 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  String _pickRandomSundayAsset({String? excludeAsset}) {
+    final candidates = _sundayQuoteAssets
+        .where((asset) => asset != excludeAsset)
+        .toList();
+    final pool = candidates.isNotEmpty ? candidates : _sundayQuoteAssets;
+    return pool[_random.nextInt(pool.length)];
+  }
+
   void _startReminderWatcher() {
     _checkUpcomingClasses();
     _reminderTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!mounted) return;
-      setState(() {});
+      final isSundayNow = DateTime.now().weekday == DateTime.sunday;
+      setState(() {
+        if (isSundayNow) {
+          _activeSundayAsset =
+              _pickRandomSundayAsset(excludeAsset: _activeSundayAsset);
+        }
+      });
       _checkUpcomingClasses();
     });
   }
@@ -507,11 +532,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    final isCurrentDaySunday = now.weekday == DateTime.sunday;
     final today = _getCurrentDayName();
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
@@ -588,207 +615,230 @@ class _HomeScreenState extends State<HomeScreen> {
               allClasses.where((c) => c.dayOfWeek == today).toList();
           final nextUpcomingClass = _getNextUpcomingClass(todaysClasses, now);
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          return Stack(
+            fit: StackFit.expand,
             children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (nextUpcomingClass != null)
-                        Card(
-                          color: const Color.fromARGB(255, 143, 143, 143),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            child: SizedBox(
-                              height: 56,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  const Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Icon(
-                                      Icons.alarm,
-                                      size: 46,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 44,
-                                    ),
-                                    child: _buildNextReminderRichText(
-                                      nextUpcomingClass,
-                                      now,
-                                      textTheme.titleMedium,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (nextUpcomingClass != null) const SizedBox(height: 12),
-                      Expanded(
-                        child: selectedDayClasses.isEmpty
-                            ? Center(
-                                child: Container(
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.surfaceContainerLow,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: colorScheme.outlineVariant,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    allClasses.isEmpty
-                                        ? 'No classes in Realtime Database yet. Tap the cloud upload icon to seed your classes.'
-                                        : 'No classes scheduled for $_selectedDay.',
-                                    textAlign: TextAlign.center,
-                                    style: textTheme.bodyMedium,
-                                  ),
-                                ),
-                              )
-                            : ListView.builder(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                itemCount: selectedDayClasses.length,
-                                itemBuilder: (context, index) {
-                                  return ScheduleCard(
-                                    schedule: selectedDayClasses[index],
-                                    showDayBadge: false,
-                                    showDecorativeCircles: true,
-                                  );
-                                },
-                              ),
-                      ),
-                    ],
+              if (isCurrentDaySunday)
+                Positioned.fill(
+                  child: Image.asset(
+                    _activeSundayAsset,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const ColoredBox(color: Colors.white);
+                    },
                   ),
+                )
+              else
+                const Positioned.fill(
+                  child: ColoredBox(color: Colors.white),
                 ),
-              ),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [
-                      Color(0xFF24526C),
-                      Color(0xFFD9D9D9),
-                      Color(0xFFD2DCB6),
-                    ],
-                  ),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(16),
-                  ),
-                  border: Border(
-                    top: BorderSide(color: colorScheme.outlineVariant),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0xFF4B83A3),
-                              offset: Offset(0, 5),
-                              blurRadius: 0,
-                            ),
-                          ],
-                        ),
-                        child: SizedBox(
-                          height: 50,
-                          child: FilledButton.tonalIcon(
-                            onPressed: () {
-                              _removeDropdownOverlay();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const TimetableScreen(),
-                                ),
-                              );
-                            },
-                            style: FilledButton.styleFrom(
-                              backgroundColor: colorScheme.primary,
-                              foregroundColor: colorScheme.onPrimary,
-                              elevation: 0,
-                              shadowColor: Colors.transparent,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (nextUpcomingClass != null)
+                            Card(
+                              color: const Color.fromARGB(255, 143, 143, 143),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
-                              textStyle: const TextStyle(
-                                fontFamily: 'Poppins',
-                                fontWeight: FontWeight.w500,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                child: SizedBox(
+                                  height: 56,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      const Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Icon(
+                                          Icons.alarm,
+                                          size: 46,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 44,
+                                        ),
+                                        child: _buildNextReminderRichText(
+                                          nextUpcomingClass,
+                                          now,
+                                          textTheme.titleMedium,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                            icon: const Icon(Icons.calendar_view_week, size: 38),
-                            label: const Text(
-                              'View Weekly Schedule',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: _oliveShadowColor,
-                            offset: Offset(0, 5),
-                            blurRadius: 0,
+                          if (nextUpcomingClass != null)
+                            const SizedBox(height: 12),
+                          Expanded(
+                            child: selectedDayClasses.isEmpty
+                                ? Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.all(16),
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.surfaceContainerLow,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: colorScheme.outlineVariant,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        allClasses.isEmpty
+                                            ? 'No classes in Realtime Database yet. Tap the cloud upload icon to seed your classes.'
+                                            : 'No classes scheduled for $_selectedDay.',
+                                        textAlign: TextAlign.center,
+                                        style: textTheme.bodyMedium,
+                                      ),
+                                    ),
+                                  )
+                                : ListView.builder(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    itemCount: selectedDayClasses.length,
+                                    itemBuilder: (context, index) {
+                                      return ScheduleCard(
+                                        schedule: selectedDayClasses[index],
+                                        showDayBadge: false,
+                                        showDecorativeCircles: true,
+                                      );
+                                    },
+                                  ),
                           ),
                         ],
                       ),
-                      child: SizedBox(
-                        height: 50,
-                        child: FilledButton.icon(
-                          onPressed: () {
-                            _removeDropdownOverlay();
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const ClassFormScreen(),
-                              ),
-                            );
-                          },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFB8C694),
-                            foregroundColor: _oliveShadowColor,
-                            elevation: 0,
-                            shadowColor: Colors.transparent,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            textStyle: const TextStyle(
-                              fontFamily: 'Poppins',
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          icon: const Icon(Icons.add, size: 38),
-                          label: const Text('Add Class Schedule'),
-                        ),
+                    ),
+                  ),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [
+                          Color(0xFF24526C),
+                          Color(0xFFD9D9D9),
+                          Color(0xFFD2DCB6),
+                        ],
+                      ),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(16),
+                      ),
+                      border: Border(
+                        top: BorderSide(color: colorScheme.outlineVariant),
                       ),
                     ),
-                  ],
-                ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0xFF4B83A3),
+                                  offset: Offset(0, 5),
+                                  blurRadius: 0,
+                                ),
+                              ],
+                            ),
+                            child: SizedBox(
+                              height: 50,
+                              child: FilledButton.tonalIcon(
+                                onPressed: () {
+                                  _removeDropdownOverlay();
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const TimetableScreen(),
+                                    ),
+                                  );
+                                },
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: colorScheme.primary,
+                                  foregroundColor: colorScheme.onPrimary,
+                                  elevation: 0,
+                                  shadowColor: Colors.transparent,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.calendar_view_week,
+                                  size: 38,
+                                ),
+                                label: const Text(
+                                  'View Weekly Schedule',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: _oliveShadowColor,
+                                offset: Offset(0, 5),
+                                blurRadius: 0,
+                              ),
+                            ],
+                          ),
+                          child: SizedBox(
+                            height: 50,
+                            child: FilledButton.icon(
+                              onPressed: () {
+                                _removeDropdownOverlay();
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const ClassFormScreen(),
+                                  ),
+                                );
+                              },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFB8C694),
+                                foregroundColor: _oliveShadowColor,
+                                elevation: 0,
+                                shadowColor: Colors.transparent,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              icon: const Icon(Icons.add, size: 38),
+                              label: const Text('Add Class Schedule'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           );
