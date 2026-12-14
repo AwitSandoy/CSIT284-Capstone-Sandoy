@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/class_schedule.dart';
 import '../models/realtime_database_service.dart';
 import 'class_form_screen.dart';
@@ -15,6 +16,11 @@ class _TimetableScreenState extends State<TimetableScreen> {
   static const Color _addButtonFillColor = Color(0xFFB8C694);
   static const Color _headerAzureColor = Color(0xFF24526C);
   static const Color _headerDividerBlue = Color(0xFFC8DCE8);
+
+  // Dark Teal Orientation button palette (dark main + darker unblurred shadow, light icon)
+  static const Color _orientationTealMainColor = Color(0xFF115E59);
+  static const Color _orientationTealShadowColor = Color(0xFF042F2E);
+  static const Color _orientationTealLightIconColor = Color(0xFFCCFBF1);
 
   // Matches the Home screen Reminder card darkish-gray & Schedule card cut-off circle light-gray
   static const Color _darkGrayColor = Color.fromARGB(255, 143, 143, 143);
@@ -34,6 +40,13 @@ class _TimetableScreenState extends State<TimetableScreen> {
     'Saturday',
   ];
 
+  // Base special 3 colors for HSL lightness/saturation variants in landscape schedule blocks
+  static const List<Color> _specialBaseColors = [
+    _headerAzureColor,
+    _addButtonFillColor,
+    _darkGrayColor,
+  ];
+
   final RealtimeDatabaseService _databaseService = RealtimeDatabaseService();
   final LayerLink _filterDropdownLink = LayerLink();
   final GlobalKey _filterButtonKey = GlobalKey();
@@ -44,6 +57,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
   bool _isSelectionMode = false;
   final Set<String> _selectedIds = {};
 
+  bool _isLandscapeMode = false;
+  final TransformationController _timetableZoomController =
+      TransformationController();
+
   @override
   void initState() {
     super.initState();
@@ -53,7 +70,53 @@ class _TimetableScreenState extends State<TimetableScreen> {
   @override
   void dispose() {
     _removeFilterDropdownOverlay(notifyState: false);
+    _timetableZoomController.dispose();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
     super.dispose();
+  }
+
+  Future<void> _toggleLandscapeOrientation() async {
+    _removeFilterDropdownOverlay(notifyState: false);
+    if (_isSelectionMode) {
+      _exitSelectionMode();
+    }
+
+    final nextLandscape = !_isLandscapeMode;
+    if (nextLandscape) {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      _selectedFilterDays
+        ..clear()
+        ..addAll(_dayOrder);
+      _timetableZoomController.value = Matrix4.identity();
+    } else {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isLandscapeMode = nextLandscape;
+    });
+  }
+
+  Future<void> _handleExitTimetable() async {
+    _removeFilterDropdownOverlay(notifyState: false);
+    if (_isLandscapeMode) {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+    }
+    if (!mounted) return;
+    Navigator.pop(context);
   }
 
   String _truncateWithEllipsis(String value, int maxChars) {
@@ -150,7 +213,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
               showWhenUnlinked: false,
               targetAnchor: Alignment.bottomLeft,
               followerAnchor: Alignment.bottomRight,
-              offset: const Offset(-horizontalGap, 130),
+              offset: Offset(-horizontalGap, _isLandscapeMode ? 90 : 130),
               child: Material(
                 color: Colors.transparent,
                 child: Container(
@@ -189,7 +252,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                 width: double.infinity,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
-                                  vertical: 11,
+                                  vertical: 10,
                                 ),
                                 color: Colors.white,
                                 child: Text(
@@ -223,7 +286,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
-                                vertical: 11,
+                                vertical: 9,
                               ),
                               color: isSelected
                                   ? const Color(0xFFE4EFF6)
@@ -372,6 +435,122 @@ class _TimetableScreenState extends State<TimetableScreen> {
     }
   }
 
+  int? _parseMinutesFromMidnight(String formatted) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false)
+        .firstMatch(formatted.trim());
+    if (match == null) return null;
+    var hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    final period = match.group(3)!.toUpperCase();
+    if (period == 'PM' && hour != 12) hour += 12;
+    if (period == 'AM' && hour == 12) hour = 0;
+    return hour * 60 + minute;
+  }
+
+  String _formatHourAxisLabel(int hour24) {
+    final normalized = hour24 % 24;
+    if (normalized == 0) return '12 AM';
+    if (normalized < 12) return '$normalized AM';
+    if (normalized == 12) return '12 PM';
+    return '${normalized - 12} PM';
+  }
+
+  String _formatShortDayHeader(String day) {
+    if (day.length <= 3) return day.toUpperCase();
+    return day.substring(0, 3).toUpperCase();
+  }
+
+  double _computeFittedFontSize({
+    required String text,
+    required double maxWidth,
+    required double maxHeight,
+    required FontWeight fontWeight,
+    required double preferredSize,
+    double minSize = 3.0,
+  }) {
+    if (maxWidth <= 0 || maxHeight <= 0 || text.isEmpty) return minSize;
+
+    double currentSize = preferredSize;
+    final painter = TextPainter(
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    );
+
+    while (currentSize > minSize) {
+      painter.text = TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: currentSize,
+          fontWeight: fontWeight,
+        ),
+      );
+      painter.layout(maxWidth: double.infinity);
+      if (painter.width <= maxWidth && painter.height <= maxHeight) {
+        return currentSize;
+      }
+      currentSize = (currentSize - 0.5).clamp(minSize, preferredSize);
+      if (currentSize == minSize) break;
+    }
+
+    return minSize;
+  }
+
+  ({
+    Color cardFill,
+    Color headerFill,
+    Color borderColor,
+    Color textColor,
+  }) _getScheduleBlockPalette(ClassSchedule item) {
+    final key = item.subjectCode.trim().isNotEmpty
+        ? item.subjectCode.trim().toUpperCase()
+        : item.id;
+    final hash =
+        key.codeUnits.fold<int>(0, (acc, c) => (acc * 31 + c) & 0x7fffffff);
+
+    final baseColor = _specialBaseColors[hash % _specialBaseColors.length];
+    final hsl = HSLColor.fromColor(baseColor);
+
+    // Generate distinct lightness & saturation variants from the 3 special colors
+    final variantIndex = (hash ~/ _specialBaseColors.length) % 3;
+    const lightnessSteps = [0.87, 0.82, 0.91];
+    const saturationFactors = [0.85, 1.05, 0.65];
+
+    final isNeutralGray = hsl.saturation < 0.05;
+    final bodyLightness = lightnessSteps[variantIndex];
+    final headerLightness = (bodyLightness - 0.09).clamp(0.68, 0.86);
+    final borderLightness = (bodyLightness - 0.16).clamp(0.55, 0.80);
+    final adjustedSaturation = isNeutralGray
+        ? 0.0
+        : (hsl.saturation * saturationFactors[variantIndex]).clamp(0.18, 0.72);
+
+    final cardFill = hsl
+        .withSaturation(adjustedSaturation)
+        .withLightness(bodyLightness)
+        .toColor();
+    final headerFill = hsl
+        .withSaturation((adjustedSaturation * 1.1).clamp(0.0, 0.78))
+        .withLightness(headerLightness)
+        .toColor();
+    final borderColor = hsl
+        .withSaturation(adjustedSaturation)
+        .withLightness(borderLightness)
+        .toColor();
+    final textColor = hsl
+        .withSaturation(
+          isNeutralGray ? 0.0 : (hsl.saturation * 0.95).clamp(0.25, 0.75),
+        )
+        .withLightness(0.23)
+        .toColor();
+
+    return (
+      cardFill: cardFill,
+      headerFill: headerFill,
+      borderColor: borderColor,
+      textColor: textColor,
+    );
+  }
+
   Widget _buildHeaderBar(BuildContext context, TextTheme textTheme) {
     return Container(
       width: double.infinity,
@@ -385,10 +564,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
               children: [
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    _removeFilterDropdownOverlay(notifyState: false);
-                    Navigator.pop(context);
-                  },
+                  onTap: _handleExitTimetable,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 4,
@@ -397,7 +573,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.arrow_back_rounded,
                           size: 26,
                           color: _headerAzureColor,
@@ -441,6 +617,451 @@ class _TimetableScreenState extends State<TimetableScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLandscapeWeeklyTimetableView(
+    BuildContext context,
+    ColorScheme colorScheme,
+    TextTheme textTheme,
+    List<ClassSchedule> allClasses,
+  ) {
+    final visibleDays =
+        _dayOrder.where((day) => _selectedFilterDays.contains(day)).toList();
+    final activeDays = visibleDays.isNotEmpty ? visibleDays : _dayOrder;
+
+    final visibleClasses =
+        allClasses.where((c) => activeDays.contains(c.dayOfWeek)).toList();
+
+    int minHour = 7;
+    int maxHour = 19;
+
+    final parsedRanges = <String, ({int startMin, int endMin})>{};
+    for (final item in visibleClasses) {
+      final start = _parseMinutesFromMidnight(item.startTime);
+      var end = _parseMinutesFromMidnight(item.endTime);
+      if (start == null || end == null) continue;
+      if (end <= start) {
+        end = start + 60;
+      }
+      parsedRanges[item.id] = (startMin: start, endMin: end);
+      final startHour = start ~/ 60;
+      final endHour = (end + 59) ~/ 60;
+      if (startHour < minHour) minHour = startHour;
+      if (endHour > maxHour) maxHour = endHour;
+    }
+
+    minHour = minHour.clamp(0, 22);
+    maxHour = maxHour.clamp(minHour + 1, 24);
+    final totalHours = maxHour - minHour;
+    final startBoundaryMin = minHour * 60;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewportWidth = constraints.maxWidth;
+        final viewportHeight = constraints.maxHeight;
+
+        const double leftMarginSpace = 12.0;
+        const double rightMarginSpace = 76.0;
+        const double topPadding = 10.0;
+        const double bottomPadding = 10.0;
+        const double borderThickness = 1.2;
+
+        final canvasWidth =
+            (viewportWidth - leftMarginSpace - rightMarginSpace)
+                .clamp(220.0, double.infinity);
+        final canvasHeight = (viewportHeight - topPadding - bottomPadding)
+            .clamp(180.0, double.infinity);
+
+        final innerWidth = canvasWidth - (borderThickness * 2);
+        final innerHeight = canvasHeight - (borderThickness * 2);
+
+        const double dayHeaderHeight = 32.0;
+        const double timeAxisWidth = 54.0;
+        final gridBodyHeight = innerHeight - dayHeaderHeight;
+        final hourRowHeight = gridBodyHeight / totalHours;
+        final dayColWidth = ((innerWidth - timeAxisWidth) / activeDays.length)
+            .clamp(24.0, double.infinity);
+
+        const Color gridLineColor = Color(0xFFE5EAEF);
+        const Color axisTextColor = Color(0xFF6B7280);
+
+        return InteractiveViewer(
+          transformationController: _timetableZoomController,
+          minScale: 1.0,
+          maxScale: 4.0,
+          boundaryMargin: const EdgeInsets.all(80),
+          child: SizedBox(
+            width: viewportWidth,
+            height: viewportHeight,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                leftMarginSpace,
+                topPadding,
+                rightMarginSpace,
+                bottomPadding,
+              ),
+              child: Container(
+                width: canvasWidth,
+                height: canvasHeight,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: gridLineColor,
+                    width: borderThickness,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
+                  child: Column(
+                    children: [
+                      // Top Day Headers row (MON, TUE, WED, ...)
+                      Container(
+                        height: dayHeaderHeight,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF9FBFD),
+                          border: Border(
+                            bottom: BorderSide(
+                              color: gridLineColor,
+                              width: borderThickness,
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const SizedBox(width: timeAxisWidth),
+                            ...activeDays.map((day) {
+                              final isToday = day == _getDefaultFilterDay();
+                              return Container(
+                                width: dayColWidth,
+                                height: dayHeaderHeight,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: isToday
+                                      ? _headerAzureColor
+                                      : Colors.transparent,
+                                  border: const Border(
+                                    left: BorderSide(
+                                      color: gridLineColor,
+                                      width: 1,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  _formatShortDayHeader(day),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.clip,
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontSize: 11,
+                                    fontWeight: isToday
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    letterSpacing: 0.4,
+                                    color:
+                                        isToday ? Colors.white : axisTextColor,
+                                  ),
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                      // Time Axis + Day Columns + Schedule Cards
+                      SizedBox(
+                        width: innerWidth,
+                        height: gridBodyHeight,
+                        child: Stack(
+                          children: [
+                            // Horizontal hour grid lines & left hour labels
+                            ...List.generate(totalHours, (index) {
+                              final hour = minHour + index;
+                              final topOffset = index * hourRowHeight;
+                              return Positioned(
+                                left: 0,
+                                right: 0,
+                                top: topOffset,
+                                height: hourRowHeight,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SizedBox(
+                                      width: timeAxisWidth,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 6,
+                                          top: 2,
+                                        ),
+                                        child: Text(
+                                          _formatHourAxisLabel(hour),
+                                          textAlign: TextAlign.right,
+                                          style: const TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: axisTextColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          border: Border(
+                                            top: index == 0
+                                                ? BorderSide.none
+                                                : const BorderSide(
+                                                    color: gridLineColor,
+                                                    width: 1,
+                                                  ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                            // Vertical day column dividers
+                            ...List.generate(activeDays.length, (dayIndex) {
+                              final leftOffset =
+                                  timeAxisWidth + (dayIndex * dayColWidth);
+                              return Positioned(
+                                left: leftOffset,
+                                top: 0,
+                                bottom: 0,
+                                width: dayColWidth,
+                                child: Container(
+                                  decoration: const BoxDecoration(
+                                    border: Border(
+                                      left: BorderSide(
+                                        color: gridLineColor,
+                                        width: 1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                            // Schedule cards with full subject code, start time, and end time
+                            ...visibleClasses.map((item) {
+                              final range = parsedRanges[item.id];
+                              final dayIndex =
+                                  activeDays.indexOf(item.dayOfWeek);
+                              if (range == null || dayIndex < 0) {
+                                return const SizedBox.shrink();
+                              }
+
+                              final startOffsetHours =
+                                  (range.startMin - startBoundaryMin) / 60.0;
+                              final durationHours =
+                                  (range.endMin - range.startMin) / 60.0;
+
+                              final topPx =
+                                  (startOffsetHours * hourRowHeight) + 1.5;
+                              final heightPx =
+                                  (durationHours * hourRowHeight - 3.0)
+                                      .clamp(18.0, gridBodyHeight);
+                              final leftPx = timeAxisWidth +
+                                  (dayIndex * dayColWidth) +
+                                  2.5;
+                              final widthPx =
+                                  (dayColWidth - 5.0).clamp(20.0, dayColWidth);
+
+                              final palette = _getScheduleBlockPalette(item);
+                              final showSeparateBanner = heightPx >= 32.0;
+                              final timeRangeLabel =
+                                  '${item.startTime} - ${item.endTime}';
+                              final subjectCodeLabel = item.subjectCode.trim();
+
+                              final innerTextWidth =
+                                  (widthPx - 6.0).clamp(6.0, widthPx);
+
+                              final bannerFontSize = _computeFittedFontSize(
+                                text: timeRangeLabel,
+                                maxWidth: innerTextWidth,
+                                maxHeight: 14.0,
+                                fontWeight: FontWeight.w500,
+                                preferredSize: 7.5,
+                              );
+                              final codeFontSize = _computeFittedFontSize(
+                                text: subjectCodeLabel,
+                                maxWidth: innerTextWidth,
+                                maxHeight: (heightPx - 20.0).clamp(6.0, 24.0),
+                                fontWeight: FontWeight.w700,
+                                preferredSize: 9.5,
+                              );
+
+                              final halfLineHeight =
+                                  ((heightPx - 3.0) / 2.0).clamp(3.0, 20.0);
+                              final compactTimeFontSize = _computeFittedFontSize(
+                                text: timeRangeLabel,
+                                maxWidth: innerTextWidth,
+                                maxHeight: halfLineHeight,
+                                fontWeight: FontWeight.w500,
+                                preferredSize: 7.5,
+                              );
+                              final compactCodeFontSize = _computeFittedFontSize(
+                                text: subjectCodeLabel,
+                                maxWidth: innerTextWidth,
+                                maxHeight: halfLineHeight,
+                                fontWeight: FontWeight.w700,
+                                preferredSize: 8.5,
+                              );
+
+                              return Positioned(
+                                left: leftPx,
+                                top: topPx,
+                                width: widthPx,
+                                height: heightPx,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: palette.cardFill,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: palette.borderColor,
+                                      width: 0.9,
+                                    ),
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(5),
+                                    child: showSeparateBanner
+                                        ? Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 4,
+                                                  vertical: 2,
+                                                ),
+                                                color: palette.headerFill,
+                                                child: Text(
+                                                  timeRangeLabel,
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 1,
+                                                  softWrap: false,
+                                                  overflow: TextOverflow.clip,
+                                                  style: TextStyle(
+                                                    fontFamily: 'Poppins',
+                                                    fontSize: bannerFontSize,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: palette.textColor,
+                                                  ),
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.fromLTRB(
+                                                    4,
+                                                    2,
+                                                    4,
+                                                    2,
+                                                  ),
+                                                  child: Center(
+                                                    child: Text(
+                                                      subjectCodeLabel,
+                                                      textAlign: TextAlign.center,
+                                                      maxLines: 1,
+                                                      softWrap: false,
+                                                      overflow:
+                                                          TextOverflow.clip,
+                                                      style: TextStyle(
+                                                        fontFamily: 'Poppins',
+                                                        fontSize: codeFontSize,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color:
+                                                            palette.textColor,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              Container(
+                                                color: palette.headerFill,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 3,
+                                                  vertical: 1.5,
+                                                ),
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  alignment: Alignment.center,
+                                                  child: Text(
+                                                    timeRangeLabel,
+                                                    textAlign: TextAlign.center,
+                                                    maxLines: 1,
+                                                    softWrap: false,
+                                                    overflow: TextOverflow.clip,
+                                                    style: TextStyle(
+                                                      fontFamily: 'Poppins',
+                                                      fontSize:
+                                                          compactTimeFontSize,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color: palette.textColor,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                    horizontal: 3,
+                                                    vertical: 1.5,
+                                                  ),
+                                                  child: FittedBox(
+                                                    fit: BoxFit.scaleDown,
+                                                    alignment: Alignment.center,
+                                                    child: Text(
+                                                      subjectCodeLabel,
+                                                      textAlign: TextAlign.center,
+                                                      maxLines: 1,
+                                                      softWrap: false,
+                                                      overflow:
+                                                          TextOverflow.clip,
+                                                      style: TextStyle(
+                                                        fontFamily: 'Poppins',
+                                                        fontSize:
+                                                            compactCodeFontSize,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color:
+                                                            palette.textColor,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -703,11 +1324,44 @@ class _TimetableScreenState extends State<TimetableScreen> {
 
   Widget _buildFloatingActionControls(List<ClassSchedule> filteredClasses) {
     final hasSelection = _selectedIds.isNotEmpty;
+    final buttonGap = _isLandscapeMode ? 10.0 : 14.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
+        // Orientation button right above the Filter button
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [
+              BoxShadow(
+                color: _orientationTealShadowColor,
+                offset: Offset(0, 5),
+                blurRadius: 0,
+              ),
+            ],
+          ),
+          child: FloatingActionButton(
+            heroTag: 'orientation_timetable_fab',
+            onPressed: _toggleLandscapeOrientation,
+            backgroundColor: _orientationTealMainColor,
+            foregroundColor: _orientationTealLightIconColor,
+            elevation: 0,
+            focusElevation: 0,
+            hoverElevation: 0,
+            highlightElevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Icon(
+              Icons.screen_rotation,
+              size: 32,
+              color: _orientationTealLightIconColor,
+            ),
+          ),
+        ),
+        SizedBox(height: buttonGap),
         CompositedTransformTarget(
           link: _filterDropdownLink,
           child: DecoratedBox(
@@ -742,8 +1396,8 @@ class _TimetableScreenState extends State<TimetableScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        if (_isSelectionMode) ...[
+        SizedBox(height: buttonGap),
+        if (!_isLandscapeMode && _isSelectionMode) ...[
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -841,7 +1495,9 @@ class _TimetableScreenState extends State<TimetableScreen> {
             ),
             child: FloatingActionButton(
               heroTag: 'delete_timetable_fab',
-              onPressed: filteredClasses.isEmpty ? null : _enterSelectionMode,
+              onPressed: (_isLandscapeMode || filteredClasses.isEmpty)
+                  ? null
+                  : _enterSelectionMode,
               backgroundColor: _lightGrayColor,
               foregroundColor: _darkGrayColor,
               elevation: 0,
@@ -859,7 +1515,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
             ),
           ),
         ],
-        const SizedBox(height: 14),
+        SizedBox(height: buttonGap),
         DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
@@ -873,20 +1529,22 @@ class _TimetableScreenState extends State<TimetableScreen> {
           ),
           child: FloatingActionButton(
             heroTag: 'add_timetable_fab',
-            onPressed: () {
-              _removeFilterDropdownOverlay();
-              if (_isSelectionMode) {
-                _exitSelectionMode();
-              }
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ClassFormScreen(
-                    returnLabel: 'Return to Timetable',
-                  ),
-                ),
-              );
-            },
+            onPressed: _isLandscapeMode
+                ? null
+                : () {
+                    _removeFilterDropdownOverlay();
+                    if (_isSelectionMode) {
+                      _exitSelectionMode();
+                    }
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ClassFormScreen(
+                          returnLabel: 'Return to Timetable',
+                        ),
+                      ),
+                    );
+                  },
             backgroundColor: _addButtonFillColor,
             foregroundColor: _oliveShadowColor,
             elevation: 0,
@@ -912,119 +1570,175 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    return StreamBuilder<List<ClassSchedule>>(
-      stream: _databaseService.getClassesStream(),
-      builder: (context, snapshot) {
-        final allClasses = List<ClassSchedule>.from(snapshot.data ?? []);
-        final filteredClasses = allClasses
-            .where((c) => _selectedFilterDays.contains(c.dayOfWeek))
-            .toList()
-          ..sort((a, b) => _dayOrder
-              .indexOf(a.dayOfWeek)
-              .compareTo(_dayOrder.indexOf(b.dayOfWeek)));
+    return PopScope(
+      canPop: !_isLandscapeMode,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (!didPop && _isLandscapeMode) {
+          await _handleExitTimetable();
+        }
+      },
+      child: StreamBuilder<List<ClassSchedule>>(
+        stream: _databaseService.getClassesStream(),
+        builder: (context, snapshot) {
+          final allClasses = List<ClassSchedule>.from(snapshot.data ?? []);
+          final filteredClasses = allClasses
+              .where((c) => _selectedFilterDays.contains(c.dayOfWeek))
+              .toList()
+            ..sort((a, b) => _dayOrder
+                .indexOf(a.dayOfWeek)
+                .compareTo(_dayOrder.indexOf(b.dayOfWeek)));
 
-        return Scaffold(
-          backgroundColor: Colors.white,
-          floatingActionButton: _buildFloatingActionControls(filteredClasses),
-          body: Column(
-            children: [
-              SafeArea(
-                bottom: false,
-                child: _buildHeaderBar(context, textTheme),
-              ),
-              Expanded(
-                child: Container(
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        Color(0xFFC8DCE8),
-                        Colors.white,
-                      ],
+          return Scaffold(
+            backgroundColor: Colors.white,
+            floatingActionButton: _buildFloatingActionControls(filteredClasses),
+            floatingActionButtonLocation:
+                FloatingActionButtonLocation.endFloat,
+            body: _isLandscapeMode
+                ? Container(
+                    width: double.infinity,
+                    height: double.infinity,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [
+                          Color(0xFFC8DCE8),
+                          Colors.white,
+                        ],
+                      ),
                     ),
-                  ),
-                  child: Builder(
-                    builder: (context) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return Center(
-                          child: CircularProgressIndicator(
-                            color: colorScheme.primary,
-                          ),
-                        );
-                      }
-                      if (snapshot.hasError) {
-                        return Center(
-                          child: Text(
-                            'Error: ${snapshot.error}',
-                            style: textTheme.bodyMedium,
-                          ),
-                        );
-                      }
-                      if (allClasses.isEmpty) {
-                        return Center(
-                          child: Container(
-                            margin: const EdgeInsets.all(16),
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: colorScheme.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: colorScheme.outlineVariant,
+                    child: SafeArea(
+                      child: Builder(
+                        builder: (context) {
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting) {
+                            return Center(
+                              child: CircularProgressIndicator(
+                                color: colorScheme.primary,
                               ),
-                            ),
-                            child: Text(
-                              'No classes found in Realtime Database.',
-                              style: textTheme.bodyMedium,
-                            ),
-                          ),
-                        );
-                      }
-                      if (filteredClasses.isEmpty) {
-                        return Center(
-                          child: Container(
-                            margin: const EdgeInsets.all(16),
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: colorScheme.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: colorScheme.outlineVariant,
+                            );
+                          }
+                          if (snapshot.hasError) {
+                            return Center(
+                              child: Text(
+                                'Error: ${snapshot.error}',
+                                style: textTheme.bodyMedium,
                               ),
-                            ),
-                            child: Text(
-                              'No classes scheduled for the selected day filter.',
-                              textAlign: TextAlign.center,
-                              style: textTheme.bodyMedium,
-                            ),
-                          ),
-                        );
-                      }
-
-                      return ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 230),
-                        itemCount: filteredClasses.length,
-                        itemBuilder: (context, index) {
-                          final item = filteredClasses[index];
-                          final isSelected = _selectedIds.contains(item.id);
-                          return _buildTimetableScheduleCard(
+                            );
+                          }
+                          return _buildLandscapeWeeklyTimetableView(
                             context,
                             colorScheme,
                             textTheme,
-                            item,
-                            isSelected,
+                            allClasses,
                           );
                         },
-                      );
-                    },
+                      ),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      SafeArea(
+                        bottom: false,
+                        child: _buildHeaderBar(context, textTheme),
+                      ),
+                      Expanded(
+                        child: Container(
+                          width: double.infinity,
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [
+                                Color(0xFFC8DCE8),
+                                Colors.white,
+                              ],
+                            ),
+                          ),
+                          child: Builder(
+                            builder: (context) {
+                              if (snapshot.connectionState ==
+                                  ConnectionState.waiting) {
+                                return Center(
+                                  child: CircularProgressIndicator(
+                                    color: colorScheme.primary,
+                                  ),
+                                );
+                              }
+                              if (snapshot.hasError) {
+                                return Center(
+                                  child: Text(
+                                    'Error: ${snapshot.error}',
+                                    style: textTheme.bodyMedium,
+                                  ),
+                                );
+                              }
+                              if (allClasses.isEmpty) {
+                                return Center(
+                                  child: Container(
+                                    margin: const EdgeInsets.all(16),
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.surface,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: colorScheme.outlineVariant,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'No classes found in Realtime Database.',
+                                      style: textTheme.bodyMedium,
+                                    ),
+                                  ),
+                                );
+                              }
+                              if (filteredClasses.isEmpty) {
+                                return Center(
+                                  child: Container(
+                                    margin: const EdgeInsets.all(16),
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.surface,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: colorScheme.outlineVariant,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'No classes scheduled for the selected day filter.',
+                                      textAlign: TextAlign.center,
+                                      style: textTheme.bodyMedium,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              return ListView.builder(
+                                padding:
+                                    const EdgeInsets.fromLTRB(12, 12, 12, 290),
+                                itemCount: filteredClasses.length,
+                                itemBuilder: (context, index) {
+                                  final item = filteredClasses[index];
+                                  final isSelected =
+                                      _selectedIds.contains(item.id);
+                                  return _buildTimetableScheduleCard(
+                                    context,
+                                    colorScheme,
+                                    textTheme,
+                                    item,
+                                    isSelected,
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
