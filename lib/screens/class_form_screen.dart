@@ -469,12 +469,10 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CustomPaint(
-                          size: const Size(44, 44),
-                          painter: _GlovedHandBackPainter(
-                            strokeColor: headerAccent,
-                            gloveColor: Colors.white,
-                          ),
+                        Icon(
+                          Icons.arrow_back_rounded,
+                          size: 26,
+                          color: headerAccent,
                         ),
                         const SizedBox(width: 8),
                         Text(
@@ -771,91 +769,14 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   }
 }
 
-class _GlovedHandBackPainter extends CustomPainter {
-  final Color strokeColor;
-  final Color gloveColor;
-
-  const _GlovedHandBackPainter({
-    required this.strokeColor,
-    required this.gloveColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final fillPaint = Paint()
-      ..color = gloveColor
-      ..style = PaintingStyle.fill;
-
-    final outlinePaint = Paint()
-      ..color = strokeColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round;
-
-    final handPath = Path()
-      ..moveTo(w * 0.54, h * 0.36)
-      ..lineTo(w * 0.14, h * 0.36)
-      ..quadraticBezierTo(w * 0.06, h * 0.36, w * 0.06, h * 0.43)
-      ..quadraticBezierTo(w * 0.06, h * 0.50, w * 0.14, h * 0.50)
-      ..lineTo(w * 0.44, h * 0.50)
-      ..quadraticBezierTo(w * 0.38, h * 0.50, w * 0.38, h * 0.565)
-      ..quadraticBezierTo(w * 0.38, h * 0.62, w * 0.45, h * 0.62)
-      ..quadraticBezierTo(w * 0.40, h * 0.62, w * 0.40, h * 0.68)
-      ..quadraticBezierTo(w * 0.40, h * 0.735, w * 0.47, h * 0.735)
-      ..quadraticBezierTo(w * 0.43, h * 0.735, w * 0.43, h * 0.785)
-      ..quadraticBezierTo(w * 0.43, h * 0.835, w * 0.50, h * 0.835)
-      ..lineTo(w * 0.74, h * 0.82)
-      ..quadraticBezierTo(w * 0.80, h * 0.70, w * 0.76, h * 0.38)
-      ..close();
-
-    final thumbPath = Path()
-      ..moveTo(w * 0.50, h * 0.52)
-      ..quadraticBezierTo(w * 0.43, h * 0.55, w * 0.46, h * 0.61)
-      ..quadraticBezierTo(w * 0.52, h * 0.63, w * 0.60, h * 0.57);
-
-    final cuffRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(w * 0.74, h * 0.34, w * 0.18, h * 0.50),
-      Radius.circular(w * 0.04),
-    );
-
-    canvas.drawPath(handPath, fillPaint);
-    canvas.drawPath(handPath, outlinePaint);
-    canvas.drawPath(thumbPath, outlinePaint);
-
-    canvas.drawLine(
-      Offset(w * 0.45, h * 0.62),
-      Offset(w * 0.62, h * 0.61),
-      outlinePaint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.47, h * 0.735),
-      Offset(w * 0.63, h * 0.72),
-      outlinePaint,
-    );
-
-    canvas.drawRRect(cuffRect, fillPaint);
-    canvas.drawRRect(cuffRect, outlinePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _GlovedHandBackPainter oldDelegate) =>
-      oldDelegate.strokeColor != strokeColor ||
-      oldDelegate.gloveColor != gloveColor;
-}
-
 class _DashedLinePainter extends CustomPainter {
   final Color color;
-  final double dashWidth;
-  final double dashSpace;
+
+  static const double _dashWidth = 6.0;
+  static const double _dashSpace = 4.0;
 
   const _DashedLinePainter({
     required this.color,
-    this.dashWidth = 6.0,
-    this.dashSpace = 4.0,
   });
 
   @override
@@ -868,15 +789,13 @@ class _DashedLinePainter extends CustomPainter {
     double startX = 0;
     final y = size.height / 2;
     while (startX < size.width) {
-      final endX = (startX + dashWidth).clamp(0.0, size.width);
+      final endX = (startX + _dashWidth).clamp(0.0, size.width);
       canvas.drawLine(Offset(startX, y), Offset(endX, y), paint);
-      startX += dashWidth + dashSpace;
+      startX += _dashWidth + _dashSpace;
     }
   }
 
   @override
   bool shouldRepaint(covariant _DashedLinePainter oldDelegate) =>
-      oldDelegate.color != color ||
-      oldDelegate.dashWidth != dashWidth ||
-      oldDelegate.dashSpace != dashSpace;
+      oldDelegate.color != color;
 }

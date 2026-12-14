@@ -397,12 +397,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CustomPaint(
-                          size: const Size(44, 44),
-                          painter: _GlovedHandBackPainter(
-                            strokeColor: _headerAzureColor,
-                            gloveColor: Colors.white,
-                          ),
+                        Icon(
+                          Icons.arrow_back_rounded,
+                          size: 26,
+                          color: _headerAzureColor,
                         ),
                         const SizedBox(width: 8),
                         const Text(
@@ -1070,80 +1068,4 @@ class _CardCornerCirclesPainter extends CustomPainter {
     return oldDelegate.topRightColor != topRightColor ||
         oldDelegate.bottomLeftColor != bottomLeftColor;
   }
-}
-
-class _GlovedHandBackPainter extends CustomPainter {
-  final Color strokeColor;
-  final Color gloveColor;
-
-  const _GlovedHandBackPainter({
-    required this.strokeColor,
-    required this.gloveColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final fillPaint = Paint()
-      ..color = gloveColor
-      ..style = PaintingStyle.fill;
-
-    final outlinePaint = Paint()
-      ..color = strokeColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round;
-
-    final handPath = Path()
-      ..moveTo(w * 0.54, h * 0.36)
-      ..lineTo(w * 0.14, h * 0.36)
-      ..quadraticBezierTo(w * 0.06, h * 0.36, w * 0.06, h * 0.43)
-      ..quadraticBezierTo(w * 0.06, h * 0.50, w * 0.14, h * 0.50)
-      ..lineTo(w * 0.44, h * 0.50)
-      ..quadraticBezierTo(w * 0.38, h * 0.50, w * 0.38, h * 0.565)
-      ..quadraticBezierTo(w * 0.38, h * 0.62, w * 0.45, h * 0.62)
-      ..quadraticBezierTo(w * 0.40, h * 0.62, w * 0.40, h * 0.68)
-      ..quadraticBezierTo(w * 0.40, h * 0.735, w * 0.47, h * 0.735)
-      ..quadraticBezierTo(w * 0.43, h * 0.735, w * 0.43, h * 0.785)
-      ..quadraticBezierTo(w * 0.43, h * 0.835, w * 0.50, h * 0.835)
-      ..lineTo(w * 0.74, h * 0.82)
-      ..quadraticBezierTo(w * 0.80, h * 0.70, w * 0.76, h * 0.38)
-      ..close();
-
-    final thumbPath = Path()
-      ..moveTo(w * 0.50, h * 0.52)
-      ..quadraticBezierTo(w * 0.43, h * 0.55, w * 0.46, h * 0.61)
-      ..quadraticBezierTo(w * 0.52, h * 0.63, w * 0.60, h * 0.57);
-
-    final cuffRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(w * 0.74, h * 0.34, w * 0.18, h * 0.50),
-      Radius.circular(w * 0.04),
-    );
-
-    canvas.drawPath(handPath, fillPaint);
-    canvas.drawPath(handPath, outlinePaint);
-    canvas.drawPath(thumbPath, outlinePaint);
-
-    canvas.drawLine(
-      Offset(w * 0.45, h * 0.62),
-      Offset(w * 0.62, h * 0.61),
-      outlinePaint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.47, h * 0.735),
-      Offset(w * 0.63, h * 0.72),
-      outlinePaint,
-    );
-
-    canvas.drawRRect(cuffRect, fillPaint);
-    canvas.drawRRect(cuffRect, outlinePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _GlovedHandBackPainter oldDelegate) =>
-      oldDelegate.strokeColor != strokeColor ||
-      oldDelegate.gloveColor != gloveColor;
 }
