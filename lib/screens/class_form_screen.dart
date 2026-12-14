@@ -692,7 +692,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                           onTap: _removeDayDropdownOverlay,
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(
-                              RegExp(r'[a-zA-Z.]'),
+                              RegExp(r'[a-zA-Z. ]'),
                             ),
                           ],
                           decoration: _fieldDecoration(
@@ -701,10 +701,15 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                             isSampleField: true,
                           ),
                           validator: (v) {
-                            final value = v?.trim() ?? '';
-                            if (value.isEmpty) return 'Required';
-                            if (!RegExp(r'^[a-zA-Z.]+$').hasMatch(value)) {
-                              return 'Only letters and dots (.) are allowed';
+                            if (v == null || v.isEmpty) {
+                              return 'Required';
+                            }
+                            final trimmed = v.trim();
+                            if (trimmed.isEmpty) {
+                              return 'Instructor\'s name cannot consist of spaces only';
+                            }
+                            if (!RegExp(r'^[a-zA-Z. ]+$').hasMatch(trimmed)) {
+                              return 'Only letters, spaces, and dots (.) are allowed';
                             }
                             return null;
                           },

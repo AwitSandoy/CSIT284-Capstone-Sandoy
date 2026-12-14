@@ -8,12 +8,25 @@ class ScheduleCard extends StatelessWidget {
 
   static const Color _dropdownTextGray = Color.fromARGB(255, 143, 143, 143);
 
+  // Display character limits matching TimetableScreen so card height never changes
+  static const int _maxSubjectHeaderChars = 50;
+  static const int _maxInstructorChars = 24;
+  static const int _maxRoomChars = 14;
+
   const ScheduleCard({
     super.key,
     required this.schedule,
     this.showDayBadge = true,
     this.showDecorativeCircles = false,
   });
+
+  String _truncateWithEllipsis(String value, int maxChars) {
+    final trimmed = value.trim();
+    if (trimmed.length <= maxChars) {
+      return trimmed;
+    }
+    return '${trimmed.substring(0, maxChars)}...';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +42,19 @@ class ScheduleCard extends StatelessWidget {
           fontFamily: 'Calibri',
           fontWeight: FontWeight.normal,
         );
+
+    final formattedSubjectHeader = _truncateWithEllipsis(
+      '${schedule.subjectCode}: ${schedule.subjectName}',
+      _maxSubjectHeaderChars,
+    );
+    final formattedInstructor = _truncateWithEllipsis(
+      schedule.instructor,
+      _maxInstructorChars,
+    );
+    final formattedRoom = _truncateWithEllipsis(
+      schedule.room,
+      _maxRoomChars,
+    );
 
     final cardContent = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -56,8 +82,11 @@ class ScheduleCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '${schedule.subjectCode}: ${schedule.subjectName}',
+                  formattedSubjectHeader,
                   textAlign: TextAlign.center,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.clip,
                   style: textTheme.titleMedium?.copyWith(
                     color: _dropdownTextGray,
                     fontFamily: 'Poppins',
@@ -66,6 +95,9 @@ class ScheduleCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 RichText(
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.clip,
                   text: TextSpan(
                     style: baseDetailStyle,
                     children: [
@@ -73,7 +105,7 @@ class ScheduleCard extends StatelessWidget {
                         text: 'Instructor: ',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      TextSpan(text: schedule.instructor),
+                      TextSpan(text: formattedInstructor),
                     ],
                   ),
                 ),
@@ -85,6 +117,9 @@ class ScheduleCard extends StatelessWidget {
                   children: [
                     Flexible(
                       child: RichText(
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.clip,
                         text: TextSpan(
                           style: baseDetailStyle,
                           children: [
@@ -93,7 +128,8 @@ class ScheduleCard extends StatelessWidget {
                               style: TextStyle(fontWeight: FontWeight.bold),
                             ),
                             TextSpan(
-                              text: '${schedule.startTime} - ${schedule.endTime}',
+                              text:
+                                  '${schedule.startTime} - ${schedule.endTime}',
                             ),
                           ],
                         ),
@@ -102,6 +138,9 @@ class ScheduleCard extends StatelessWidget {
                     const SizedBox(width: 12),
                     RichText(
                       textAlign: TextAlign.right,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
                       text: TextSpan(
                         style: baseDetailStyle,
                         children: [
@@ -109,7 +148,7 @@ class ScheduleCard extends StatelessWidget {
                             text: 'Room: ',
                             style: TextStyle(fontWeight: FontWeight.bold),
                           ),
-                          TextSpan(text: schedule.room),
+                          TextSpan(text: formattedRoom),
                         ],
                       ),
                     ),
@@ -174,14 +213,12 @@ class _CardCornerCirclesPainter extends CustomPainter {
       ..color = bottomLeftColor
       ..style = PaintingStyle.fill;
 
-    // Moved inward toward the middle from the right side
     canvas.drawCircle(
       Offset(size.width * 0.78, -12),
       size.height * 1.15,
       topRightPaint,
     );
 
-    // Lower-left large sweeping circle rising from the bottom-left corner
     canvas.drawCircle(
       Offset(size.width * 0.14, size.height + 36),
       size.height * 1.05,

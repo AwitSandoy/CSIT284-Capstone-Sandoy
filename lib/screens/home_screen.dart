@@ -47,7 +47,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Resets to the real current day whenever the app launches/restarts
     _selectedDay = _getCurrentDayName();
     _classesStream = _databaseService.getClassesStream();
     _classesSubscription = _classesStream.listen((classes) {
@@ -67,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _startReminderWatcher() {
     _checkUpcomingClasses();
-    _reminderTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _reminderTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!mounted) return;
       setState(() {});
       _checkUpcomingClasses();
@@ -78,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return _daysOfWeek[DateTime.now().weekday - 1];
   }
 
-  DateTime? _parseTodayStartTime(String formatted, DateTime now) {
+  DateTime? _parseTodayTime(String formatted, DateTime now) {
     final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false)
         .firstMatch(formatted.trim());
     if (match == null) return null;
@@ -93,8 +92,27 @@ class _HomeScreenState extends State<HomeScreen> {
     return DateTime(now.year, now.month, now.day, hour, minute);
   }
 
+  ClassSchedule? _getNextUpcomingClass(
+    List<ClassSchedule> todaysClasses,
+    DateTime now,
+  ) {
+    final upcoming = <({ClassSchedule schedule, DateTime startDt})>[];
+
+    for (final item in todaysClasses) {
+      final startDt = _parseTodayTime(item.startTime, now);
+      if (startDt != null && startDt.isAfter(now)) {
+        upcoming.add((schedule: item, startDt: startDt));
+      }
+    }
+
+    if (upcoming.isEmpty) return null;
+
+    upcoming.sort((a, b) => a.startDt.compareTo(b.startDt));
+    return upcoming.first.schedule;
+  }
+
   String _formatCountdownRemaining(ClassSchedule item, DateTime now) {
-    final startDt = _parseTodayStartTime(item.startTime, now);
+    final startDt = _parseTodayTime(item.startTime, now);
     if (startDt == null) {
       return 'a few minutes';
     }
@@ -104,7 +122,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return '0 minutes';
     }
 
-    // Round up partial minutes so "1 minute" shows until 0 remains
     final totalMinutes = (remaining.inSeconds + 59) ~/ 60;
     final hours = totalMinutes ~/ 60;
     final minutes = totalMinutes % 60;
@@ -121,13 +138,24 @@ class _HomeScreenState extends State<HomeScreen> {
     return minuteLabel;
   }
 
+  String _formatReminderSubjectCode(String code) {
+    final trimmed = code.trim();
+    if (trimmed.length <= 14) {
+      return trimmed;
+    }
+    return '${trimmed.substring(0, 14)}...';
+  }
+
   Widget _buildNextReminderRichText(
     ClassSchedule item,
     DateTime now,
     TextStyle? baseStyle,
   ) {
     final timeLeft = _formatCountdownRemaining(item, now);
+    final subjectLabel = _formatReminderSubjectCode(item.subjectCode);
     final normalStyle = (baseStyle ?? const TextStyle()).copyWith(
+      fontFamily: 'Poppins',
+      fontSize: 15,
       color: Colors.white,
       fontWeight: FontWeight.normal,
       height: 1.25,
@@ -138,11 +166,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return RichText(
       textAlign: TextAlign.center,
+      maxLines: 2,
+      softWrap: true,
+      overflow: TextOverflow.ellipsis,
       text: TextSpan(
         style: normalStyle,
         children: [
           const TextSpan(text: 'Upcoming '),
-          TextSpan(text: item.subjectCode, style: boldStyle),
+          TextSpan(text: subjectLabel, style: boldStyle),
           const TextSpan(text: ' class at '),
           TextSpan(text: item.startTime, style: boldStyle),
           const TextSpan(text: ',\nin just '),
@@ -160,14 +191,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
     for (final item in _latestClasses) {
       if (item.dayOfWeek != todayName) continue;
-      final startDt = _parseTodayStartTime(item.startTime, now);
+      final startDt = _parseTodayTime(item.startTime, now);
       if (startDt == null) continue;
 
-      final diffMinutes = startDt.difference(now).inMinutes;
+      final diffSeconds = startDt.difference(now).inSeconds;
       final alertKey = '${item.id}_${item.startTime}';
 
-      if (diffMinutes >= 0 &&
-          diffMinutes <= 10 &&
+      if (diffSeconds > 0 &&
+          diffSeconds <= 600 &&
           !_notifiedClassKeys.contains(alertKey)) {
         _notifiedClassKeys.add(alertKey);
         _showReminderDialog(context, item);
@@ -555,6 +586,7 @@ class _HomeScreenState extends State<HomeScreen> {
               allClasses.where((c) => c.dayOfWeek == _selectedDay).toList();
           final todaysClasses =
               allClasses.where((c) => c.dayOfWeek == today).toList();
+          final nextUpcomingClass = _getNextUpcomingClass(todaysClasses, now);
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,7 +597,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (todaysClasses.isNotEmpty)
+                      if (nextUpcomingClass != null)
                         Card(
                           color: const Color.fromARGB(255, 143, 143, 143),
                           shape: RoundedRectangleBorder(
@@ -573,7 +605,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
+                              horizontal: 16,
                               vertical: 12,
                             ),
                             child: SizedBox(
@@ -585,16 +617,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                     alignment: Alignment.centerLeft,
                                     child: Icon(
                                       Icons.alarm,
-                                      size: 48,
+                                      size: 46,
                                       color: Colors.white,
                                     ),
                                   ),
                                   Padding(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 56,
+                                      horizontal: 44,
                                     ),
                                     child: _buildNextReminderRichText(
-                                      todaysClasses.first,
+                                      nextUpcomingClass,
                                       now,
                                       textTheme.titleMedium,
                                     ),
@@ -604,7 +636,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
-                      const SizedBox(height: 12),
+                      if (nextUpcomingClass != null) const SizedBox(height: 12),
                       Expanded(
                         child: selectedDayClasses.isEmpty
                             ? Center(
