@@ -56,7 +56,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
 
   bool _isSelectionMode = false;
   final Set<String> _selectedIds = {};
-
   bool _isLandscapeMode = false;
   final TransformationController _timetableZoomController =
       TransformationController();
@@ -83,7 +82,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
     if (_isSelectionMode) {
       _exitSelectionMode();
     }
-
     final nextLandscape = !_isLandscapeMode;
     if (nextLandscape) {
       await SystemChrome.setPreferredOrientations([
@@ -100,7 +98,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
         DeviceOrientation.portraitDown,
       ]);
     }
-
     if (!mounted) return;
     setState(() {
       _isLandscapeMode = nextLandscape;
@@ -193,10 +190,8 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final renderBox =
         _filterButtonKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
-
     const double menuWidth = 190.0;
     const double horizontalGap = 12.0;
-
     _filterDropdownEntry = OverlayEntry(
       builder: (overlayContext) {
         return Stack(
@@ -243,11 +238,11 @@ class _TimetableScreenState extends State<TimetableScreen> {
                             final defaultDay = _getDefaultFilterDay();
                             final isAlreadyDefault =
                                 _selectedFilterDays.length == 1 &&
-                                    _selectedFilterDays.contains(defaultDay);
-
+                                _selectedFilterDays.contains(defaultDay);
                             return InkWell(
-                              onTap:
-                                  isAlreadyDefault ? null : _resetFilterToToday,
+                              onTap: isAlreadyDefault
+                                  ? null
+                                  : _resetFilterToToday,
                               child: Container(
                                 width: double.infinity,
                                 padding: const EdgeInsets.symmetric(
@@ -343,7 +338,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
         );
       },
     );
-
     Overlay.of(context).insert(_filterDropdownEntry!);
     setState(() {
       _isFilterDropdownOpen = true;
@@ -379,12 +373,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final selectedClasses =
         allClasses.where((c) => _selectedIds.contains(c.id)).toList();
     if (selectedClasses.isEmpty) return;
-
     final colorScheme = Theme.of(context).colorScheme;
     final String promptText = selectedClasses.length == 1
         ? 'Are you sure you want to delete ${selectedClasses.first.subjectCode} (${selectedClasses.first.dayOfWeek})?'
         : 'Are you sure you want to delete these ${selectedClasses.length} selected class schedules?';
-
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -418,7 +410,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
         ],
       ),
     );
-
     if (shouldDelete == true) {
       for (final item in selectedClasses) {
         await _databaseService.deleteClass(item.id);
@@ -469,13 +460,11 @@ class _TimetableScreenState extends State<TimetableScreen> {
     double minSize = 3.0,
   }) {
     if (maxWidth <= 0 || maxHeight <= 0 || text.isEmpty) return minSize;
-
     double currentSize = preferredSize;
     final painter = TextPainter(
       textDirection: TextDirection.ltr,
       maxLines: 1,
     );
-
     while (currentSize > minSize) {
       painter.text = TextSpan(
         text: text,
@@ -492,7 +481,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
       currentSize = (currentSize - 0.5).clamp(minSize, preferredSize);
       if (currentSize == minSize) break;
     }
-
     return minSize;
   }
 
@@ -507,15 +495,11 @@ class _TimetableScreenState extends State<TimetableScreen> {
         : item.id;
     final hash =
         key.codeUnits.fold<int>(0, (acc, c) => (acc * 31 + c) & 0x7fffffff);
-
     final baseColor = _specialBaseColors[hash % _specialBaseColors.length];
     final hsl = HSLColor.fromColor(baseColor);
-
-    // Generate distinct lightness & saturation variants from the 3 special colors
     final variantIndex = (hash ~/ _specialBaseColors.length) % 3;
     const lightnessSteps = [0.87, 0.82, 0.91];
     const saturationFactors = [0.85, 1.05, 0.65];
-
     final isNeutralGray = hsl.saturation < 0.05;
     final bodyLightness = lightnessSteps[variantIndex];
     final headerLightness = (bodyLightness - 0.09).clamp(0.68, 0.86);
@@ -523,7 +507,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final adjustedSaturation = isNeutralGray
         ? 0.0
         : (hsl.saturation * saturationFactors[variantIndex]).clamp(0.18, 0.72);
-
     final cardFill = hsl
         .withSaturation(adjustedSaturation)
         .withLightness(bodyLightness)
@@ -542,7 +525,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
         )
         .withLightness(0.23)
         .toColor();
-
     return (
       cardFill: cardFill,
       headerFill: headerFill,
@@ -559,28 +541,28 @@ class _TimetableScreenState extends State<TimetableScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.fromLTRB(8, 10, 16, 10),
             child: Row(
               children: [
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: _handleExitTimetable,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 2,
                       vertical: 4,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.arrow_back_rounded,
                           size: 26,
                           color: _headerAzureColor,
                         ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Return to Home',
+                        SizedBox(width: 6),
+                        Text(
+                          'Home',
                           style: TextStyle(
                             fontFamily: 'Calibri',
                             fontSize: 15,
@@ -629,13 +611,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final visibleDays =
         _dayOrder.where((day) => _selectedFilterDays.contains(day)).toList();
     final activeDays = visibleDays.isNotEmpty ? visibleDays : _dayOrder;
-
     final visibleClasses =
         allClasses.where((c) => activeDays.contains(c.dayOfWeek)).toList();
-
     int minHour = 7;
     int maxHour = 19;
-
     final parsedRanges = <String, ({int startMin, int endMin})>{};
     for (final item in visibleClasses) {
       final start = _parseMinutesFromMidnight(item.startTime);
@@ -650,42 +629,34 @@ class _TimetableScreenState extends State<TimetableScreen> {
       if (startHour < minHour) minHour = startHour;
       if (endHour > maxHour) maxHour = endHour;
     }
-
     minHour = minHour.clamp(0, 22);
     maxHour = maxHour.clamp(minHour + 1, 24);
     final totalHours = maxHour - minHour;
     final startBoundaryMin = minHour * 60;
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewportWidth = constraints.maxWidth;
         final viewportHeight = constraints.maxHeight;
-
         const double leftMarginSpace = 12.0;
         const double rightMarginSpace = 76.0;
         const double topPadding = 10.0;
         const double bottomPadding = 10.0;
         const double borderThickness = 1.2;
-
         final canvasWidth =
             (viewportWidth - leftMarginSpace - rightMarginSpace)
                 .clamp(220.0, double.infinity);
         final canvasHeight = (viewportHeight - topPadding - bottomPadding)
             .clamp(180.0, double.infinity);
-
         final innerWidth = canvasWidth - (borderThickness * 2);
         final innerHeight = canvasHeight - (borderThickness * 2);
-
         const double dayHeaderHeight = 32.0;
         const double timeAxisWidth = 54.0;
         final gridBodyHeight = innerHeight - dayHeaderHeight;
         final hourRowHeight = gridBodyHeight / totalHours;
         final dayColWidth = ((innerWidth - timeAxisWidth) / activeDays.length)
             .clamp(24.0, double.infinity);
-
         const Color gridLineColor = Color(0xFFE5EAEF);
         const Color axisTextColor = Color(0xFF6B7280);
-
         return InteractiveViewer(
           transformationController: _timetableZoomController,
           minScale: 1.0,
@@ -716,7 +687,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
                   borderRadius: BorderRadius.circular(11),
                   child: Column(
                     children: [
-                      // Top Day Headers row (MON, TUE, WED, ...)
                       Container(
                         height: dayHeaderHeight,
                         decoration: const BoxDecoration(
@@ -769,13 +739,11 @@ class _TimetableScreenState extends State<TimetableScreen> {
                           ],
                         ),
                       ),
-                      // Time Axis + Day Columns + Schedule Cards
                       SizedBox(
                         width: innerWidth,
                         height: gridBodyHeight,
                         child: Stack(
                           children: [
-                            // Horizontal hour grid lines & left hour labels
                             ...List.generate(totalHours, (index) {
                               final hour = minHour + index;
                               final topOffset = index * hourRowHeight;
@@ -824,7 +792,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                 ),
                               );
                             }),
-                            // Vertical day column dividers
                             ...List.generate(activeDays.length, (dayIndex) {
                               final leftOffset =
                                   timeAxisWidth + (dayIndex * dayColWidth);
@@ -845,7 +812,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                 ),
                               );
                             }),
-                            // Schedule cards with full subject code, start time, and end time
                             ...visibleClasses.map((item) {
                               final range = parsedRanges[item.id];
                               final dayIndex =
@@ -853,12 +819,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
                               if (range == null || dayIndex < 0) {
                                 return const SizedBox.shrink();
                               }
-
                               final startOffsetHours =
                                   (range.startMin - startBoundaryMin) / 60.0;
                               final durationHours =
                                   (range.endMin - range.startMin) / 60.0;
-
                               final topPx =
                                   (startOffsetHours * hourRowHeight) + 1.5;
                               final heightPx =
@@ -869,16 +833,13 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                   2.5;
                               final widthPx =
                                   (dayColWidth - 5.0).clamp(20.0, dayColWidth);
-
                               final palette = _getScheduleBlockPalette(item);
                               final showSeparateBanner = heightPx >= 32.0;
                               final timeRangeLabel =
                                   '${item.startTime} - ${item.endTime}';
                               final subjectCodeLabel = item.subjectCode.trim();
-
                               final innerTextWidth =
                                   (widthPx - 6.0).clamp(6.0, widthPx);
-
                               final bannerFontSize = _computeFittedFontSize(
                                 text: timeRangeLabel,
                                 maxWidth: innerTextWidth,
@@ -893,7 +854,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                 fontWeight: FontWeight.w700,
                                 preferredSize: 9.5,
                               );
-
                               final halfLineHeight =
                                   ((heightPx - 3.0) / 2.0).clamp(3.0, 20.0);
                               final compactTimeFontSize = _computeFittedFontSize(
@@ -910,7 +870,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                 fontWeight: FontWeight.w700,
                                 preferredSize: 8.5,
                               );
-
                               return Positioned(
                                 left: leftPx,
                                 top: topPx,
@@ -1105,7 +1064,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
           fontFamily: 'Calibri',
           fontWeight: FontWeight.normal,
         );
-
     final formattedSubjectHeader = _truncateWithEllipsis(
       '${item.subjectCode}: ${item.subjectName}',
       _maxSubjectHeaderChars,
@@ -1118,7 +1076,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
       item.room,
       _maxRoomChars,
     );
-
     return Card(
       color: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
@@ -1325,12 +1282,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
   Widget _buildFloatingActionControls(List<ClassSchedule> filteredClasses) {
     final hasSelection = _selectedIds.isNotEmpty;
     final buttonGap = _isLandscapeMode ? 10.0 : 14.0;
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        // Orientation button right above the Filter button
         DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
@@ -1540,7 +1495,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                       context,
                       MaterialPageRoute(
                         builder: (_) => const ClassFormScreen(
-                          returnLabel: 'Return to Timetable',
+                          returnLabel: 'Weekly View',
                         ),
                       ),
                     );
@@ -1569,7 +1524,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-
     return PopScope(
       canPop: !_isLandscapeMode,
       onPopInvokedWithResult: (didPop, _) async {
@@ -1587,7 +1541,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
             ..sort((a, b) => _dayOrder
                 .indexOf(a.dayOfWeek)
                 .compareTo(_dayOrder.indexOf(b.dayOfWeek)));
-
           return Scaffold(
             backgroundColor: Colors.white,
             floatingActionButton: _buildFloatingActionControls(filteredClasses),
@@ -1712,7 +1665,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                   ),
                                 );
                               }
-
                               return ListView.builder(
                                 padding:
                                     const EdgeInsets.fromLTRB(12, 12, 12, 290),
@@ -1757,19 +1709,14 @@ class _CardCornerCirclesPainter extends CustomPainter {
     final topRightPaint = Paint()
       ..color = topRightColor
       ..style = PaintingStyle.fill;
-
     final bottomLeftPaint = Paint()
       ..color = bottomLeftColor
       ..style = PaintingStyle.fill;
-
-    // Moved inward toward the middle from the right side
     canvas.drawCircle(
       Offset(size.width * 0.78, -12),
       size.height * 1.15,
       topRightPaint,
     );
-
-    // Lower-left large sweeping circle rising from the bottom-left corner
     canvas.drawCircle(
       Offset(size.width * 0.14, size.height + 36),
       size.height * 1.05,

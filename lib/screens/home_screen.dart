@@ -416,7 +416,7 @@ class _HomeScreenState extends State<HomeScreen> {
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 12,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.bold,
               height: 1.2,
               color: _specialGrayColor,
             ),

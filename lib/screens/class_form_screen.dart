@@ -26,12 +26,10 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   late final TextEditingController _endController;
   late final TextEditingController _roomController;
   late final TextEditingController _instructorController;
-
   final LayerLink _dayDropdownLink = LayerLink();
   final GlobalKey _dayFieldKey = GlobalKey();
   OverlayEntry? _dayDropdownEntry;
   bool _isDayDropdownOpen = false;
-
   String _selectedDay = 'Monday';
   bool _highlightDuplicateFields = false;
   bool _isSaving = false;
@@ -123,12 +121,10 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     final renderBox =
         _dayFieldKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
-
     final fieldSize = renderBox.size;
     final optionHighlightColor = _isAddMode
         ? const Color(0xFFEAEED8)
         : const Color(0xFFDCE9F1);
-
     _dayDropdownEntry = OverlayEntry(
       builder: (overlayContext) {
         return Stack(
@@ -210,7 +206,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         );
       },
     );
-
     Overlay.of(context).insert(_dayDropdownEntry!);
     setState(() {
       _isDayDropdownOpen = true;
@@ -437,14 +432,27 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     }
   }
 
+  String _resolveReturnLabel(bool isEditing) {
+    if (isEditing) {
+      return 'Weekly View';
+    }
+    final customLabel = widget.returnLabel?.trim();
+    if (customLabel == null || customLabel.isEmpty) {
+      return 'Home';
+    }
+    if (customLabel == 'Return to Timetable') {
+      return 'Weekly View';
+    }
+    if (customLabel == 'Return to Home') {
+      return 'Home';
+    }
+    return customLabel;
+  }
+
   Widget _buildHeaderBar(TextTheme textTheme, bool isEditing) {
     final headerAccent = _isAddMode ? _addDarkGreen : _editBlue;
     final dividerColor = _isAddMode ? _addOutlineGreen : _editSoftGradientBlue;
-    final titleText = isEditing ? 'Edit Class Schedule' : 'Add Class Schedule';
-    final returnLabel = isEditing
-        ? 'Return to Weekly View'
-        : (widget.returnLabel ?? 'Return to Home');
-
+    final returnLabel = _resolveReturnLabel(isEditing);
     return Container(
       width: double.infinity,
       color: Colors.white,
@@ -452,7 +460,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.fromLTRB(8, 10, 16, 10),
             child: Row(
               children: [
                 InkWell(
@@ -463,7 +471,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
+                      horizontal: 2,
                       vertical: 4,
                     ),
                     child: Row(
@@ -474,7 +482,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                           size: 26,
                           color: headerAccent,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Text(
                           returnLabel,
                           style: TextStyle(
@@ -485,20 +493,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      titleText,
-                      textAlign: TextAlign.right,
-                      style: textTheme.titleLarge?.copyWith(
-                        color: headerAccent,
-                        fontWeight: FontWeight.w600,
-                      ),
                     ),
                   ),
                 ),
@@ -561,7 +555,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       fontWeight: FontWeight.w700,
       color: accent,
     );
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: Container(
@@ -750,7 +743,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        icon: const Icon(Icons.save),
+                        icon: const Icon(Icons.save, size: 38),
                         label: Text(
                           isEditing
                               ? 'Update Class Schedule Info'
@@ -771,7 +764,6 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
 
 class _DashedLinePainter extends CustomPainter {
   final Color color;
-
   static const double _dashWidth = 6.0;
   static const double _dashSpace = 4.0;
 
@@ -785,7 +777,6 @@ class _DashedLinePainter extends CustomPainter {
       ..color = color
       ..strokeWidth = size.height
       ..strokeCap = StrokeCap.round;
-
     double startX = 0;
     final y = size.height / 2;
     while (startX < size.width) {
