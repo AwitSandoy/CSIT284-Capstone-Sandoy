@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:math' as math;
 import '../models/class_schedule.dart';
 import '../models/realtime_database_service.dart';
 import 'class_form_screen.dart';
@@ -53,6 +54,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
   OverlayEntry? _filterDropdownEntry;
   bool _isFilterDropdownOpen = false;
   late final Set<String> _selectedFilterDays;
+  Set<String>? _savedPortraitFilterDays;
 
   bool _isSelectionMode = false;
   final Set<String> _selectedIds = {};
@@ -84,6 +86,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
     }
     final nextLandscape = !_isLandscapeMode;
     if (nextLandscape) {
+      _savedPortraitFilterDays = Set<String>.from(_selectedFilterDays);
       await SystemChrome.setPreferredOrientations([
         DeviceOrientation.landscapeLeft,
         DeviceOrientation.landscapeRight,
@@ -97,6 +100,13 @@ class _TimetableScreenState extends State<TimetableScreen> {
         DeviceOrientation.portraitUp,
         DeviceOrientation.portraitDown,
       ]);
+      if (_savedPortraitFilterDays != null &&
+          _savedPortraitFilterDays!.isNotEmpty) {
+        _selectedFilterDays
+          ..clear()
+          ..addAll(_savedPortraitFilterDays!);
+        _savedPortraitFilterDays = null;
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -856,19 +866,23 @@ class _TimetableScreenState extends State<TimetableScreen> {
                               );
                               final halfLineHeight =
                                   ((heightPx - 3.0) / 2.0).clamp(3.0, 20.0);
-                              final compactTimeFontSize = _computeFittedFontSize(
+                              final fittedTimeSize = _computeFittedFontSize(
                                 text: timeRangeLabel,
                                 maxWidth: innerTextWidth,
                                 maxHeight: halfLineHeight,
                                 fontWeight: FontWeight.w500,
-                                preferredSize: 7.5,
+                                preferredSize: 8.0,
                               );
-                              final compactCodeFontSize = _computeFittedFontSize(
+                              final fittedCodeSize = _computeFittedFontSize(
                                 text: subjectCodeLabel,
                                 maxWidth: innerTextWidth,
                                 maxHeight: halfLineHeight,
                                 fontWeight: FontWeight.w700,
-                                preferredSize: 8.5,
+                                preferredSize: 8.0,
+                              );
+                              final compactLabelFontSize = math.min(
+                                fittedTimeSize,
+                                fittedCodeSize,
                               );
                               return Positioned(
                                 left: leftPx,
@@ -947,30 +961,53 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.stretch,
                                             children: [
-                                              Container(
-                                                color: palette.headerFill,
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 3,
-                                                  vertical: 1.5,
-                                                ),
-                                                child: FittedBox(
-                                                  fit: BoxFit.scaleDown,
-                                                  alignment: Alignment.center,
-                                                  child: Text(
-                                                    timeRangeLabel,
-                                                    textAlign: TextAlign.center,
-                                                    maxLines: 1,
-                                                    softWrap: false,
-                                                    overflow: TextOverflow.clip,
-                                                    style: TextStyle(
-                                                      fontFamily: 'Poppins',
-                                                      fontSize:
-                                                          compactTimeFontSize,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                      color: palette.textColor,
-                                                    ),
+                                              Expanded(
+                                                child: Container(
+                                                  color: palette.headerFill,
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                    horizontal: 3,
+                                                    vertical: 1.5,
+                                                  ),
+                                                  child: LayoutBuilder(
+                                                    builder: (context, slot) {
+                                                      final slotSize =
+                                                          _computeFittedFontSize(
+                                                        text: timeRangeLabel,
+                                                        maxWidth: slot.maxWidth,
+                                                        maxHeight:
+                                                            slot.maxHeight,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                        preferredSize:
+                                                            compactLabelFontSize,
+                                                      );
+                                                      final sharedSize = math.min(
+                                                        compactLabelFontSize,
+                                                        slotSize,
+                                                      );
+                                                      return Center(
+                                                        child: Text(
+                                                          timeRangeLabel,
+                                                          textAlign:
+                                                              TextAlign.center,
+                                                          maxLines: 1,
+                                                          softWrap: false,
+                                                          overflow:
+                                                              TextOverflow.clip,
+                                                          style: TextStyle(
+                                                            fontFamily:
+                                                                'Poppins',
+                                                            fontSize:
+                                                                sharedSize,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                            color: palette
+                                                                .textColor,
+                                                          ),
+                                                        ),
+                                                      );
+                                                    },
                                                   ),
                                                 ),
                                               ),
@@ -981,26 +1018,46 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                                     horizontal: 3,
                                                     vertical: 1.5,
                                                   ),
-                                                  child: FittedBox(
-                                                    fit: BoxFit.scaleDown,
-                                                    alignment: Alignment.center,
-                                                    child: Text(
-                                                      subjectCodeLabel,
-                                                      textAlign: TextAlign.center,
-                                                      maxLines: 1,
-                                                      softWrap: false,
-                                                      overflow:
-                                                          TextOverflow.clip,
-                                                      style: TextStyle(
-                                                        fontFamily: 'Poppins',
-                                                        fontSize:
-                                                            compactCodeFontSize,
+                                                  child: LayoutBuilder(
+                                                    builder: (context, slot) {
+                                                      final slotSize =
+                                                          _computeFittedFontSize(
+                                                        text: subjectCodeLabel,
+                                                        maxWidth: slot.maxWidth,
+                                                        maxHeight:
+                                                            slot.maxHeight,
                                                         fontWeight:
                                                             FontWeight.w700,
-                                                        color:
-                                                            palette.textColor,
-                                                      ),
-                                                    ),
+                                                        preferredSize:
+                                                            compactLabelFontSize,
+                                                      );
+                                                      final sharedSize = math.min(
+                                                        compactLabelFontSize,
+                                                        slotSize,
+                                                      );
+                                                      return Center(
+                                                        child: Text(
+                                                          subjectCodeLabel,
+                                                          textAlign:
+                                                              TextAlign.center,
+                                                          maxLines: 1,
+                                                          softWrap: false,
+                                                          overflow:
+                                                              TextOverflow.clip,
+                                                          style: TextStyle(
+                                                            fontFamily:
+                                                                'Poppins',
+                                                            fontSize:
+                                                                sharedSize,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color:
+                                                                palette
+                                                                    .textColor,
+                                                          ),
+                                                        ),
+                                                      );
+                                                    },
                                                   ),
                                                 ),
                                               ),
