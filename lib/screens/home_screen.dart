@@ -18,7 +18,8 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color _oliveShadowColor = Color(0xFF5C6B32);
   static const Color _specialGrayColor = Color(0xFFCACCC7);
   static const Color _darkOptionGrayColor = Color(0xFF2B2B2B);
-  static const double _selectedDayFontSize = 18.0;
+  static const Color _weeklyShadowColor = Color(0xFFC8DCE8);
+  static const double _selectedDayFontSize = 16.5;
 
   static const List<String> _sundayQuoteAssets = [
     'assets/NelsonMandela_quote_1.png',
@@ -39,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final RealtimeDatabaseService _databaseService = RealtimeDatabaseService();
   final Random _random = Random();
+
   late final Stream<List<ClassSchedule>> _classesStream;
   StreamSubscription<List<ClassSchedule>>? _classesSubscription;
   List<ClassSchedule> _latestClasses = [];
@@ -294,6 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final renderBox =
         _dropdownFieldKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
+
     final fieldSize = renderBox.size;
     _dropdownOverlayEntry = OverlayEntry(
       builder: (overlayContext) {
@@ -381,6 +384,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       },
     );
+
     Overlay.of(context).insert(_dropdownOverlayEntry!);
     setState(() {
       _isDropdownOpen = true;
@@ -434,20 +438,17 @@ class _HomeScreenState extends State<HomeScreen> {
         child: InputDecorator(
           key: _dropdownFieldKey,
           decoration: InputDecoration(
-            labelText: 'Classes Scheduled for Today:',
+            labelText: 'Classes Today:',
             floatingLabelBehavior: FloatingLabelBehavior.always,
             labelStyle: const TextStyle(
               fontFamily: 'Poppins',
-              fontSize: _selectedDayFontSize * 0.99,
+              fontSize: 15.5,
               fontWeight: FontWeight.w400,
               color: Color.fromARGB(255, 171, 172, 169),
             ),
             filled: false,
             isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 6,
-            ),
+            contentPadding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(
@@ -469,6 +470,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Center(
                   child: Text(
                     _selectedDay,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.clip,
                     style: const TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: _selectedDayFontSize,
@@ -480,7 +484,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               Icon(
                 _isDropdownOpen ? Icons.arrow_drop_up : Icons.arrow_drop_down,
-                size: 44,
+                size: 38,
                 color: _specialGrayColor,
               ),
             ],
@@ -512,9 +516,9 @@ class _HomeScreenState extends State<HomeScreen> {
         titleSpacing: 16,
         title: LayoutBuilder(
           builder: (context, constraints) {
-            final dropdownWidth = ((constraints.maxWidth - 12) * 0.50).clamp(
-              145.0,
-              constraints.maxWidth * 0.55,
+            final dropdownWidth = ((constraints.maxWidth - 12) * 0.58).clamp(
+              185.0,
+              constraints.maxWidth * 0.65,
             );
             return Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -568,6 +572,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             );
           }
+
           final allClasses = snapshot.data ?? [];
           final selectedDayClasses = allClasses
               .where((c) => c.dayOfWeek == _selectedDay)
@@ -722,7 +727,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 borderRadius: BorderRadius.circular(16),
                                 boxShadow: const [
                                   BoxShadow(
-                                    color: Color(0xFF4B83A3),
+                                    color: _weeklyShadowColor,
                                     offset: Offset(0, 5),
                                     blurRadius: 0,
                                   ),
@@ -742,7 +747,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   },
                                   style: FilledButton.styleFrom(
                                     backgroundColor: colorScheme.primary,
-                                    foregroundColor: colorScheme.onPrimary,
+                                    foregroundColor: _weeklyShadowColor,
                                     elevation: 0,
                                     shadowColor: Colors.transparent,
                                     padding: const EdgeInsets.symmetric(
@@ -759,11 +764,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                   icon: const Icon(
                                     Icons.calendar_view_week,
                                     size: 38,
+                                    color: _weeklyShadowColor,
                                   ),
                                   label: const Text(
                                     'Weekly',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: _weeklyShadowColor),
                                   ),
                                 ),
                               ),

@@ -345,6 +345,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     required String labelText,
     Widget? prefixIcon,
     Widget? suffixIcon,
+    EdgeInsetsGeometry? contentPadding,
     bool isSampleField = false,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -379,7 +380,11 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       errorStyle: const TextStyle(fontFamily: 'Calibri'),
       filled: true,
       fillColor: Colors.white,
+      contentPadding: contentPadding,
       prefixIcon: prefixIcon,
+      prefixIconConstraints: prefixIcon != null
+          ? const BoxConstraints(minWidth: 0, minHeight: 0)
+          : null,
       suffixIcon: suffixIcon,
       border: defaultBorder,
       enabledBorder: _highlightDuplicateFields ? redBorder : defaultBorder,
@@ -630,11 +635,16 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                                 controller: _startController,
                                 style: scheduleValueStyle,
                                 textAlign: TextAlign.center,
+                                maxLines: 1,
                                 readOnly: true,
                                 onTap: () => _pickTime(_startController),
                                 decoration: _fieldDecoration(
                                   labelText: 'Start Time',
-                                  prefixIcon: const SizedBox(width: 48),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 16,
+                                  ),
+                                  prefixIcon: const SizedBox(width: 24),
                                   suffixIcon: Icon(
                                     Icons.access_time,
                                     color: accent,
@@ -650,11 +660,16 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                                 controller: _endController,
                                 style: scheduleValueStyle,
                                 textAlign: TextAlign.center,
+                                maxLines: 1,
                                 readOnly: true,
                                 onTap: () => _pickTime(_endController),
                                 decoration: _fieldDecoration(
                                   labelText: 'End Time',
-                                  prefixIcon: const SizedBox(width: 48),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 16,
+                                  ),
+                                  prefixIcon: const SizedBox(width: 24),
                                   suffixIcon: Icon(
                                     Icons.access_time,
                                     color: accent,
