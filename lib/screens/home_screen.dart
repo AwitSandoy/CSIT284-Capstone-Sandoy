@@ -16,7 +16,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   static const Color _oliveShadowColor = Color(0xFF5C6B32);
-  static const Color _azureLabelColor = Color(0xFF24526C);
   static const Color _specialGrayColor = Color(0xFFCACCC7);
   static const Color _darkOptionGrayColor = Color(0xFF2B2B2B);
   static const double _selectedDayFontSize = 18.0;
@@ -357,11 +356,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                 : Colors.white,
                             child: Center(
                               child: Text(
-                                isToday ? '$day (current day)' : day,
+                                isToday ? '$day\n(current day)' : day,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontFamily: 'Poppins',
                                   fontSize: 15,
+                                  height: 1.2,
                                   fontWeight: isToday
                                       ? FontWeight.w800
                                       : FontWeight.w500,
@@ -388,61 +388,41 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSampleSeedPrompt(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 32),
-          child: IconButton(
+    return GestureDetector(
+      onTap: () => _handleSeedDummyData(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IconButton(
             tooltip: 'Seed Dummy Classes to Realtime Database',
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
+            visualDensity: VisualDensity.compact,
             icon: const Icon(
               Icons.cloud_upload,
-              size: 48,
+              size: 46,
               color: _specialGrayColor,
             ),
             onPressed: () => _handleSeedDummyData(context),
           ),
-        ),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 25),
-            child: GestureDetector(
-              onTap: () => _handleSeedDummyData(context),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(14, 7, 14, 13),
-                decoration: const ShapeDecoration(
-                  color: Color(0xFFF4F5F2),
-                  shape: _SpeechBubbleShapeBorder(
-                    borderColor: _specialGrayColor,
-                    borderWidth: 1.5,
-                    cornerRadius: 12,
-                    tailWidth: 10,
-                    tailHeight: 7,
-                    tailOffsetX: 10,
-                  ),
-                ),
-                child: const Text(
-                  'Try with sample schedules?',
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    height: 1.2,
-                    color: _azureLabelColor,
-                  ),
-                ),
-              ),
+          const SizedBox(height: 2),
+          const Text(
+            'Try with samples?',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.left,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              height: 1.2,
+              color: _specialGrayColor,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -536,14 +516,17 @@ class _HomeScreenState extends State<HomeScreen> {
               145.0,
               constraints.maxWidth * 0.55,
             );
-
             return Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: _buildSampleSeedPrompt(context),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _buildSampleSeedPrompt(context),
+                    ),
                   ),
                 ),
                 Padding(
@@ -762,6 +745,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                     foregroundColor: colorScheme.onPrimary,
                                     elevation: 0,
                                     shadowColor: Colors.transparent,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(16),
                                     ),
@@ -775,7 +761,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     size: 38,
                                   ),
                                   label: const Text(
-                                    'View Weekly Schedule',
+                                    'Weekly',
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -783,47 +770,53 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: _oliveShadowColor,
-                                  offset: Offset(0, 5),
-                                  blurRadius: 0,
-                                ),
-                              ],
-                            ),
-                            child: SizedBox(
-                              height: 50,
-                              child: FilledButton.icon(
-                                onPressed: () {
-                                  _removeDropdownOverlay();
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const ClassFormScreen(),
+                          Expanded(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: _oliveShadowColor,
+                                    offset: Offset(0, 5),
+                                    blurRadius: 0,
+                                  ),
+                                ],
+                              ),
+                              child: SizedBox(
+                                height: 50,
+                                child: FilledButton.icon(
+                                  onPressed: () {
+                                    _removeDropdownOverlay();
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const ClassFormScreen(),
+                                      ),
+                                    );
+                                  },
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFFB8C694),
+                                    foregroundColor: _oliveShadowColor,
+                                    elevation: 0,
+                                    shadowColor: Colors.transparent,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
                                     ),
-                                  );
-                                },
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFFB8C694),
-                                  foregroundColor: _oliveShadowColor,
-                                  elevation: 0,
-                                  shadowColor: Colors.transparent,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  textStyle: const TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontWeight: FontWeight.w600,
+                                  icon: const Icon(Icons.add, size: 38),
+                                  label: const Text(
+                                    'Add',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                icon: const Icon(Icons.add, size: 38),
-                                label: const Text('Add Class Schedule'),
                               ),
                             ),
                           ),
@@ -838,124 +831,4 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-}
-
-class _SpeechBubbleShapeBorder extends ShapeBorder {
-  final Color borderColor;
-  final double borderWidth;
-  final double cornerRadius;
-  final double tailWidth;
-  final double tailHeight;
-  final double tailOffsetX;
-
-  const _SpeechBubbleShapeBorder({
-    required this.borderColor,
-    this.borderWidth = 1.5,
-    this.cornerRadius = 12,
-    this.tailWidth = 10,
-    this.tailHeight = 7,
-    this.tailOffsetX = 16,
-  });
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.only(bottom: tailHeight);
-
-  Path _buildPath(Rect rect) {
-    final inset = borderWidth / 2;
-    final bodyRect = Rect.fromLTRB(
-      rect.left + inset,
-      rect.top + inset,
-      rect.right - inset,
-      rect.bottom - tailHeight - inset,
-    );
-    final r = cornerRadius.clamp(
-      0.0,
-      (bodyRect.width < bodyRect.height ? bodyRect.width : bodyRect.height) / 2,
-    );
-    final tailStartX = (bodyRect.left + tailOffsetX).clamp(
-      bodyRect.left + r,
-      bodyRect.right - r - tailWidth,
-    );
-    final tailTipX = tailStartX - (tailWidth * 0.25);
-    final tailEndX = tailStartX + tailWidth;
-    final tailTipY = (bodyRect.bottom + tailHeight).clamp(
-      bodyRect.bottom,
-      rect.bottom - inset,
-    );
-    final path = Path()
-      ..moveTo(bodyRect.left + r, bodyRect.top)
-      ..lineTo(bodyRect.right - r, bodyRect.top)
-      ..quadraticBezierTo(
-        bodyRect.right,
-        bodyRect.top,
-        bodyRect.right,
-        bodyRect.top + r,
-      )
-      ..lineTo(bodyRect.right, bodyRect.bottom - r)
-      ..quadraticBezierTo(
-        bodyRect.right,
-        bodyRect.bottom,
-        bodyRect.right - r,
-        bodyRect.bottom,
-      )
-      ..lineTo(tailEndX, bodyRect.bottom)
-      ..quadraticBezierTo(
-        tailStartX + (tailWidth * 0.55),
-        tailTipY - (tailHeight * 0.15),
-        tailTipX,
-        tailTipY,
-      )
-      ..quadraticBezierTo(
-        tailStartX + (tailWidth * 0.05),
-        bodyRect.bottom + (tailHeight * 0.35),
-        tailStartX,
-        bodyRect.bottom,
-      )
-      ..lineTo(bodyRect.left + r, bodyRect.bottom)
-      ..quadraticBezierTo(
-        bodyRect.left,
-        bodyRect.bottom,
-        bodyRect.left,
-        bodyRect.bottom - r,
-      )
-      ..lineTo(bodyRect.left, bodyRect.top + r)
-      ..quadraticBezierTo(
-        bodyRect.left,
-        bodyRect.top,
-        bodyRect.left + r,
-        bodyRect.top,
-      )
-      ..close();
-    return path;
-  }
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      _buildPath(rect);
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
-      _buildPath(rect);
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    if (borderWidth <= 0) return;
-    final paint = Paint()
-      ..color = borderColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = borderWidth
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(_buildPath(rect), paint);
-  }
-
-  @override
-  ShapeBorder scale(double t) => _SpeechBubbleShapeBorder(
-    borderColor: borderColor,
-    borderWidth: borderWidth * t,
-    cornerRadius: cornerRadius * t,
-    tailWidth: tailWidth * t,
-    tailHeight: tailHeight * t,
-    tailOffsetX: tailOffsetX * t,
-  );
 }
