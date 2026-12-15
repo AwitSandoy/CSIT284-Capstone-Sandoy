@@ -7,11 +7,7 @@ class ClassFormScreen extends StatefulWidget {
   final ClassSchedule? existingClass;
   final String? returnLabel;
 
-  const ClassFormScreen({
-    super.key,
-    this.existingClass,
-    this.returnLabel,
-  });
+  const ClassFormScreen({super.key, this.existingClass, this.returnLabel});
 
   @override
   State<ClassFormScreen> createState() => _ClassFormScreenState();
@@ -20,17 +16,20 @@ class ClassFormScreen extends StatefulWidget {
 class _ClassFormScreenState extends State<ClassFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _databaseService = RealtimeDatabaseService();
+
   late final TextEditingController _codeController;
   late final TextEditingController _nameController;
   late final TextEditingController _startController;
   late final TextEditingController _endController;
   late final TextEditingController _roomController;
   late final TextEditingController _instructorController;
+
   final LayerLink _dayDropdownLink = LayerLink();
   final GlobalKey _dayFieldKey = GlobalKey();
   OverlayEntry? _dayDropdownEntry;
   bool _isDayDropdownOpen = false;
   String _selectedDay = 'Monday';
+
   bool _highlightDuplicateFields = false;
   bool _isSaving = false;
 
@@ -70,13 +69,17 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     final item = widget.existingClass;
     _codeController = TextEditingController(text: item?.subjectCode ?? '');
     _nameController = TextEditingController(text: item?.subjectName ?? '');
-    _startController = TextEditingController(text: item?.startTime ?? '08:00 AM');
+    _startController = TextEditingController(
+      text: item?.startTime ?? '08:00 AM',
+    );
     _endController = TextEditingController(text: item?.endTime ?? '10:00 AM');
     _roomController = TextEditingController(text: item?.room ?? '');
     _instructorController = TextEditingController(text: item?.instructor ?? '');
+
     if (item != null && _days.contains(item.dayOfWeek)) {
       _selectedDay = item.dayOfWeek;
     }
+
     for (final controller in [
       _codeController,
       _nameController,
@@ -121,10 +124,12 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     final renderBox =
         _dayFieldKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
+
     final fieldSize = renderBox.size;
     final optionHighlightColor = _isAddMode
         ? const Color(0xFFEAEED8)
         : const Color(0xFFDCE9F1);
+
     _dayDropdownEntry = OverlayEntry(
       builder: (overlayContext) {
         return Stack(
@@ -147,10 +152,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: accent,
-                      width: 1.5,
-                    ),
+                    border: Border.all(color: accent, width: 1.5),
                     boxShadow: [
                       BoxShadow(
                         color: _buttonShadowColor,
@@ -206,6 +208,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
         );
       },
     );
+
     Overlay.of(context).insert(_dayDropdownEntry!);
     setState(() {
       _isDayDropdownOpen = true;
@@ -234,13 +237,17 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     super.dispose();
   }
 
-  bool _isExactDuplicate(ClassSchedule candidate, List<ClassSchedule> existing) {
+  bool _isExactDuplicate(
+    ClassSchedule candidate,
+    List<ClassSchedule> existing,
+  ) {
     String norm(String s) => s.trim().toLowerCase();
     for (final item in existing) {
       if (widget.existingClass != null && item.id == widget.existingClass!.id) {
         continue;
       }
-      final sameSchedule = norm(item.subjectCode) == norm(candidate.subjectCode) &&
+      final sameSchedule =
+          norm(item.subjectCode) == norm(candidate.subjectCode) &&
           norm(item.subjectName) == norm(candidate.subjectName) &&
           norm(item.dayOfWeek) == norm(candidate.dayOfWeek) &&
           norm(item.startTime) == norm(candidate.startTime) &&
@@ -294,10 +301,12 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   Future<void> _saveClass() async {
     _removeDayDropdownOverlay();
     if (_isSaving || !_formKey.currentState!.validate()) return;
+
     setState(() {
       _highlightDuplicateFields = false;
       _isSaving = true;
     });
+
     final schedule = ClassSchedule(
       id: widget.existingClass?.id ?? '',
       subjectCode: _codeController.text.trim(),
@@ -308,6 +317,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       room: _roomController.text.trim(),
       instructor: _instructorController.text.trim(),
     );
+
     try {
       if (widget.existingClass == null) {
         final currentClasses = await _databaseService.getClassesStream().first;
@@ -350,6 +360,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       borderRadius: BorderRadius.circular(10),
       borderSide: const BorderSide(color: Colors.red, width: 2),
     );
+
     return InputDecoration(
       labelText: labelText,
       labelStyle: TextStyle(
@@ -399,8 +410,10 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
   }
 
   TimeOfDay _parseTime(String formatted) {
-    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false)
-        .firstMatch(formatted.trim());
+    final match = RegExp(
+      r'^(\d{1,2}):(\d{2})\s*(AM|PM)$',
+      caseSensitive: false,
+    ).firstMatch(formatted.trim());
     if (match == null) return const TimeOfDay(hour: 8, minute: 0);
     var hour = int.parse(match.group(1)!);
     final minute = int.parse(match.group(2)!);
@@ -453,6 +466,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
     final headerAccent = _isAddMode ? _addDarkGreen : _editBlue;
     final dividerColor = _isAddMode ? _addOutlineGreen : _editSoftGradientBlue;
     final returnLabel = _resolveReturnLabel(isEditing);
+
     return Container(
       width: double.infinity,
       color: Colors.white,
@@ -499,11 +513,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
               ],
             ),
           ),
-          Divider(
-            height: 2.5,
-            thickness: 5,
-            color: dividerColor,
-          ),
+          Divider(height: 2.5, thickness: 5, color: dividerColor),
         ],
       ),
     );
@@ -555,6 +565,7 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
       fontWeight: FontWeight.w700,
       color: accent,
     );
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: Container(
@@ -563,14 +574,8 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
             begin: Alignment.bottomCenter,
             end: Alignment.topCenter,
             colors: _isAddMode
-                ? const [
-                    _addOutlineGreen,
-                    Colors.white,
-                  ]
-                : const [
-                    _editSoftGradientBlue,
-                    Colors.white,
-                  ],
+                ? const [_addOutlineGreen, Colors.white]
+                : const [_editSoftGradientBlue, Colors.white],
           ),
         ),
         child: Form(
@@ -680,27 +685,28 @@ class _ClassFormScreenState extends State<ClassFormScreen> {
                         TextFormField(
                           controller: _instructorController,
                           style: textTheme.bodyLarge,
+                          textCapitalization: TextCapitalization.words,
+                          keyboardType: TextInputType.name,
                           onTap: _removeDayDropdownOverlay,
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(
-                              RegExp(r'[a-zA-Z. ]'),
+                              RegExp(r"[a-zA-Z\s.'’-]"),
                             ),
                           ],
                           decoration: _fieldDecoration(
                             labelText:
-                                'Instructor\'s Name (e.g., Albert Z. Espinoza Jr.)',
+                                "Instructor's Name (e.g., Ma'am Dela Cruz)",
                             isSampleField: true,
                           ),
-                          validator: (v) {
-                            if (v == null || v.isEmpty) {
+                          validator: (value) {
+                            final trimmed = value?.trim() ?? '';
+                            if (trimmed.isEmpty) {
                               return 'Required';
                             }
-                            final trimmed = v.trim();
-                            if (trimmed.isEmpty) {
-                              return 'Instructor\'s name cannot consist of spaces only';
-                            }
-                            if (!RegExp(r'^[a-zA-Z. ]+$').hasMatch(trimmed)) {
-                              return 'Only letters, spaces, and dots (.) are allowed';
+                            if (!RegExp(
+                              r"^[a-zA-Z\s.'’-]+$",
+                            ).hasMatch(trimmed)) {
+                              return 'Use letters, spaces, periods, hyphens, or apostrophes only';
                             }
                             return null;
                           },
@@ -767,9 +773,7 @@ class _DashedLinePainter extends CustomPainter {
   static const double _dashWidth = 6.0;
   static const double _dashSpace = 4.0;
 
-  const _DashedLinePainter({
-    required this.color,
-  });
+  const _DashedLinePainter({required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -777,6 +781,7 @@ class _DashedLinePainter extends CustomPainter {
       ..color = color
       ..strokeWidth = size.height
       ..strokeCap = StrokeCap.round;
+
     double startX = 0;
     final y = size.height / 2;
     while (startX < size.width) {

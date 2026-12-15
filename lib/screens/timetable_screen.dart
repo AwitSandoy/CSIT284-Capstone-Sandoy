@@ -185,6 +185,16 @@ class _TimetableScreenState extends State<TimetableScreen> {
     _filterDropdownEntry?.markNeedsBuild();
   }
 
+  void _selectAllFilterDays() {
+    setState(() {
+      _selectedFilterDays
+        ..clear()
+        ..addAll(_dayOrder);
+      _selectedIds.clear();
+    });
+    _filterDropdownEntry?.markNeedsBuild();
+  }
+
   void _resetFilterToToday() {
     final defaultDay = _getDefaultFilterDay();
     setState(() {
@@ -202,6 +212,16 @@ class _TimetableScreenState extends State<TimetableScreen> {
     if (renderBox == null) return;
     const double menuWidth = 190.0;
     const double horizontalGap = 12.0;
+    final buttonTopGlobal = renderBox.localToGlobal(Offset.zero).dy;
+    final mediaQuery = MediaQuery.of(context);
+    final topSafeLimit = mediaQuery.padding.top + 8.0;
+    const estimatedMenuHeight = 345.0;
+    final desiredUpwardShift = _isLandscapeMode ? 12.0 : 130.0;
+    final maxAllowedUpwardShift =
+        (buttonTopGlobal - estimatedMenuHeight - topSafeLimit)
+            .clamp(0.0, desiredUpwardShift);
+    final upwardShift =
+        _isLandscapeMode ? maxAllowedUpwardShift : desiredUpwardShift;
     _filterDropdownEntry = OverlayEntry(
       builder: (overlayContext) {
         return Stack(
@@ -218,7 +238,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
               showWhenUnlinked: false,
               targetAnchor: Alignment.bottomLeft,
               followerAnchor: Alignment.bottomRight,
-              offset: Offset(-horizontalGap, _isLandscapeMode ? 90 : 130),
+              offset: Offset(-horizontalGap, upwardShift),
               child: Material(
                 color: Colors.transparent,
                 child: Container(
@@ -243,6 +263,44 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        Builder(
+                          builder: (context) {
+                            final isAllSelected =
+                                _dayOrder.every(_selectedFilterDays.contains);
+                            return InkWell(
+                              onTap: isAllSelected
+                                  ? null
+                                  : _selectAllFilterDays,
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                color: Colors.white,
+                                child: Text(
+                                  'Select All',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isAllSelected
+                                        ? _headerAzureColor.withValues(
+                                            alpha: 0.45,
+                                          )
+                                        : _headerAzureColor,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        const Divider(
+                          height: 1,
+                          thickness: 1.5,
+                          color: _headerDividerBlue,
+                        ),
                         Builder(
                           builder: (context) {
                             final defaultDay = _getDefaultFilterDay();
@@ -1338,7 +1396,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
 
   Widget _buildFloatingActionControls(List<ClassSchedule> filteredClasses) {
     final hasSelection = _selectedIds.isNotEmpty;
-    final buttonGap = _isLandscapeMode ? 10.0 : 14.0;
+    const buttonGap = 14.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -1373,7 +1431,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
             ),
           ),
         ),
-        SizedBox(height: buttonGap),
+        const SizedBox(height: buttonGap),
         CompositedTransformTarget(
           link: _filterDropdownLink,
           child: DecoratedBox(
@@ -1408,110 +1466,155 @@ class _TimetableScreenState extends State<TimetableScreen> {
             ),
           ),
         ),
-        SizedBox(height: buttonGap),
-        if (!_isLandscapeMode && _isSelectionMode) ...[
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: _darkGrayColor,
-                      offset: Offset(0, 5),
-                      blurRadius: 0,
-                    ),
-                  ],
-                ),
-                child: SizedBox(
-                  height: 46,
-                  child: FilledButton(
-                    onPressed: _exitSelectionMode,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: _darkGrayColor,
-                      elevation: 0,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      side: const BorderSide(
+        if (!_isLandscapeMode) ...[
+          const SizedBox(height: buttonGap),
+          if (_isSelectionMode) ...[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: const [
+                      BoxShadow(
                         color: _darkGrayColor,
-                        width: 1.5,
+                        offset: Offset(0, 5),
+                        blurRadius: 0,
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                    ],
+                  ),
+                  child: SizedBox(
+                    height: 46,
+                    child: FilledButton(
+                      onPressed: _exitSelectionMode,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: _darkGrayColor,
+                        elevation: 0,
+                        shadowColor: Colors.transparent,
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        side: const BorderSide(
+                          color: _darkGrayColor,
+                          width: 1.5,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      textStyle: const TextStyle(
-                        fontFamily: 'Poppins',
-                        fontWeight: FontWeight.w600,
-                      ),
+                      child: const Text('Cancel'),
                     ),
-                    child: const Text('Cancel'),
                   ),
                 ),
+                const SizedBox(width: 10),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: _darkGrayColor,
+                        offset: Offset(0, 5),
+                        blurRadius: 0,
+                      ),
+                    ],
+                  ),
+                  child: SizedBox(
+                    height: 46,
+                    child: FilledButton.icon(
+                      onPressed: hasSelection
+                          ? () => _confirmDeleteSelected(filteredClasses)
+                          : null,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _lightGrayColor,
+                        foregroundColor: _darkGrayColor,
+                        disabledBackgroundColor:
+                            _lightGrayColor.withValues(alpha: 0.65),
+                        disabledForegroundColor:
+                            _darkGrayColor.withValues(alpha: 0.55),
+                        elevation: 0,
+                        shadowColor: Colors.transparent,
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      icon: const Icon(Icons.delete, size: 22),
+                      label: const Text('Delete'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: const [
+                  BoxShadow(
+                    color: _darkGrayColor,
+                    offset: Offset(0, 5),
+                    blurRadius: 0,
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              DecoratedBox(
-                decoration: BoxDecoration(
+              child: FloatingActionButton(
+                heroTag: 'delete_timetable_fab',
+                onPressed:
+                    filteredClasses.isEmpty ? null : _enterSelectionMode,
+                backgroundColor: _lightGrayColor,
+                foregroundColor: _darkGrayColor,
+                elevation: 0,
+                focusElevation: 0,
+                hoverElevation: 0,
+                highlightElevation: 0,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: _darkGrayColor,
-                      offset: Offset(0, 5),
-                      blurRadius: 0,
-                    ),
-                  ],
                 ),
-                child: SizedBox(
-                  height: 46,
-                  child: FilledButton.icon(
-                    onPressed: hasSelection
-                        ? () => _confirmDeleteSelected(filteredClasses)
-                        : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _lightGrayColor,
-                      foregroundColor: _darkGrayColor,
-                      disabledBackgroundColor:
-                          _lightGrayColor.withValues(alpha: 0.65),
-                      disabledForegroundColor:
-                          _darkGrayColor.withValues(alpha: 0.55),
-                      elevation: 0,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      textStyle: const TextStyle(
-                        fontFamily: 'Poppins',
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    icon: const Icon(Icons.delete, size: 22),
-                    label: const Text('Delete'),
-                  ),
+                child: const Icon(
+                  Icons.delete,
+                  size: 34,
+                  color: _darkGrayColor,
                 ),
               ),
-            ],
-          ),
-        ] else ...[
+            ),
+          ],
+          const SizedBox(height: buttonGap),
           DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               boxShadow: const [
                 BoxShadow(
-                  color: _darkGrayColor,
+                  color: _oliveShadowColor,
                   offset: Offset(0, 5),
                   blurRadius: 0,
                 ),
               ],
             ),
             child: FloatingActionButton(
-              heroTag: 'delete_timetable_fab',
-              onPressed: (_isLandscapeMode || filteredClasses.isEmpty)
-                  ? null
-                  : _enterSelectionMode,
-              backgroundColor: _lightGrayColor,
-              foregroundColor: _darkGrayColor,
+              heroTag: 'add_timetable_fab',
+              onPressed: () {
+                _removeFilterDropdownOverlay();
+                if (_isSelectionMode) {
+                  _exitSelectionMode();
+                }
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ClassFormScreen(
+                      returnLabel: 'Weekly View',
+                    ),
+                  ),
+                );
+              },
+              backgroundColor: _addButtonFillColor,
+              foregroundColor: _oliveShadowColor,
               elevation: 0,
               focusElevation: 0,
               hoverElevation: 0,
@@ -1520,59 +1623,13 @@ class _TimetableScreenState extends State<TimetableScreen> {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: const Icon(
-                Icons.delete,
-                size: 34,
-                color: _darkGrayColor,
+                Icons.add,
+                size: 38,
+                color: _oliveShadowColor,
               ),
             ),
           ),
         ],
-        SizedBox(height: buttonGap),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: const [
-              BoxShadow(
-                color: _oliveShadowColor,
-                offset: Offset(0, 5),
-                blurRadius: 0,
-              ),
-            ],
-          ),
-          child: FloatingActionButton(
-            heroTag: 'add_timetable_fab',
-            onPressed: _isLandscapeMode
-                ? null
-                : () {
-                    _removeFilterDropdownOverlay();
-                    if (_isSelectionMode) {
-                      _exitSelectionMode();
-                    }
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ClassFormScreen(
-                          returnLabel: 'Weekly View',
-                        ),
-                      ),
-                    );
-                  },
-            backgroundColor: _addButtonFillColor,
-            foregroundColor: _oliveShadowColor,
-            elevation: 0,
-            focusElevation: 0,
-            hoverElevation: 0,
-            highlightElevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.add,
-              size: 38,
-              color: _oliveShadowColor,
-            ),
-          ),
-        ),
       ],
     );
   }
