@@ -8,8 +8,7 @@ class ScheduleCard extends StatelessWidget {
 
   static const Color _dropdownTextGray = Color.fromARGB(255, 143, 143, 143);
 
-  // Display character limits matching TimetableScreen so card height never changes
-  static const int _maxSubjectHeaderChars = 50;
+  // Display character limits matching TimetableScreen so detail rows stay uniform
   static const int _maxInstructorChars = 24;
   static const int _maxRoomChars = 14;
 
@@ -43,10 +42,8 @@ class ScheduleCard extends StatelessWidget {
           fontWeight: FontWeight.normal,
         );
 
-    final formattedSubjectHeader = _truncateWithEllipsis(
-      '${schedule.subjectCode}: ${schedule.subjectName}',
-      _maxSubjectHeaderChars,
-    );
+    final subjectHeaderText =
+        '${schedule.subjectCode.trim()}: ${schedule.subjectName.trim()}';
     final formattedInstructor = _truncateWithEllipsis(
       schedule.instructor,
       _maxInstructorChars,
@@ -82,11 +79,11 @@ class ScheduleCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  formattedSubjectHeader,
+                  subjectHeaderText,
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   softWrap: false,
-                  overflow: TextOverflow.clip,
+                  overflow: TextOverflow.ellipsis,
                   style: textTheme.titleMedium?.copyWith(
                     color: _dropdownTextGray,
                     fontFamily: 'Poppins',

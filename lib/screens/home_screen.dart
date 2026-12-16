@@ -19,6 +19,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color _specialGrayColor = Color(0xFFCACCC7);
   static const Color _darkOptionGrayColor = Color(0xFF2B2B2B);
   static const Color _weeklyShadowColor = Color(0xFFC8DCE8);
+  static const Color _selectedDayTextColor = Color.fromARGB(255, 143, 143, 143);
   static const double _selectedDayFontSize = 16.5;
 
   static const List<String> _sundayQuoteAssets = [
@@ -174,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final subjectLabel = _formatReminderSubjectCode(item.subjectCode);
     final normalStyle = (baseStyle ?? const TextStyle()).copyWith(
       fontFamily: 'Poppins',
-      fontSize: 15,
+      fontSize: 13.5,
       color: Colors.white,
       fontWeight: FontWeight.normal,
       height: 1.25,
@@ -422,7 +423,7 @@ class _HomeScreenState extends State<HomeScreen> {
               fontSize: 12,
               fontWeight: FontWeight.bold,
               height: 1.2,
-              color: _specialGrayColor,
+              color: _selectedDayTextColor,
             ),
           ),
         ],
@@ -472,12 +473,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     _selectedDay,
                     maxLines: 1,
                     softWrap: false,
-                    overflow: TextOverflow.clip,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: _selectedDayFontSize,
                       fontWeight: FontWeight.w600,
-                      color: Color.fromARGB(255, 143, 143, 143),
+                      color: _selectedDayTextColor,
                     ),
                   ),
                 ),
@@ -601,7 +602,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 )
               else
-                const Positioned.fill(child: ColoredBox(color: Colors.white)),
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [_specialGrayColor, Colors.white],
+                      ),
+                    ),
+                  ),
+                ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -613,17 +624,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           if (nextUpcomingClass != null && !isSundaySelected)
                             Card(
-                              color: const Color.fromARGB(255, 143, 143, 143),
+                              color: _selectedDayTextColor,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
+                                  horizontal: 14,
                                   vertical: 12,
                                 ),
-                                child: SizedBox(
-                                  height: 56,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 56,
+                                  ),
                                   child: Stack(
                                     alignment: Alignment.center,
                                     children: [
@@ -631,13 +644,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                         alignment: Alignment.centerLeft,
                                         child: Icon(
                                           Icons.alarm,
-                                          size: 46,
+                                          size: 42,
                                           color: Colors.white,
                                         ),
                                       ),
                                       Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 44,
+                                        padding: const EdgeInsets.only(
+                                          left: 44,
+                                          right: 4,
                                         ),
                                         child: _buildNextReminderRichText(
                                           nextUpcomingClass,

@@ -16,7 +16,9 @@ class _TimetableScreenState extends State<TimetableScreen> {
   static const Color _oliveShadowColor = Color(0xFF5C6B32);
   static const Color _addButtonFillColor = Color(0xFFB8C694);
   static const Color _headerAzureColor = Color(0xFF24526C);
+  static const Color _filterButtonShadowColor = Color(0xFF132F40);
   static const Color _headerDividerBlue = Color(0xFFC8DCE8);
+  static const Color _editIconShadowColor = Color(0xFF7B9EB2);
 
   // Dark Teal Orientation button palette (dark main + darker unblurred shadow, light icon)
   static const Color _orientationTealMainColor = Color(0xFF115E59);
@@ -27,8 +29,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
   static const Color _darkGrayColor = Color.fromARGB(255, 143, 143, 143);
   static const Color _lightGrayColor = Color(0xFFCACCC7);
 
-  // Display character limits so schedule card height remains completely uniform
-  static const int _maxSubjectHeaderChars = 50;
   static const int _maxInstructorChars = 24;
   static const int _maxRoomChars = 14;
 
@@ -1162,6 +1162,32 @@ class _TimetableScreenState extends State<TimetableScreen> {
     );
   }
 
+  Widget _buildEditIconWithShadow(Color primaryPencilColor) {
+    const double editIconSize = 32;
+    return SizedBox(
+      width: editIconSize,
+      height: editIconSize + 4,
+      child: Stack(
+        alignment: Alignment.topLeft,
+        children: [
+          Transform.translate(
+            offset: const Offset(0, 4),
+            child: const Icon(
+              Icons.edit,
+              size: editIconSize,
+              color: _editIconShadowColor,
+            ),
+          ),
+          Icon(
+            Icons.edit,
+            size: editIconSize,
+            color: primaryPencilColor,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTimetableScheduleCard(
     BuildContext context,
     ColorScheme colorScheme,
@@ -1179,10 +1205,8 @@ class _TimetableScreenState extends State<TimetableScreen> {
           fontFamily: 'Calibri',
           fontWeight: FontWeight.normal,
         );
-    final formattedSubjectHeader = _truncateWithEllipsis(
-      '${item.subjectCode}: ${item.subjectName}',
-      _maxSubjectHeaderChars,
-    );
+    final subjectHeaderText =
+        '${item.subjectCode.trim()}: ${item.subjectName.trim()}';
     final formattedInstructor = _truncateWithEllipsis(
       item.instructor,
       _maxInstructorChars,
@@ -1207,188 +1231,188 @@ class _TimetableScreenState extends State<TimetableScreen> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(13),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: _isSelectionMode ? () => _toggleSelection(item.id) : null,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _CardCornerCirclesPainter(
-                      topRightColor:
-                          colorScheme.primaryContainer.withValues(alpha: 0.35),
-                      bottomLeftColor:
-                          _darkGrayColor.withValues(alpha: 0.12),
-                    ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _CardCornerCirclesPainter(
+                  topRightColor:
+                      colorScheme.primaryContainer.withValues(alpha: 0.35),
+                  bottomLeftColor: _darkGrayColor.withValues(alpha: 0.12),
+                ),
+              ),
+            ),
+            if (_isSelectionMode)
+              Positioned.fill(
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _toggleSelection(item.id),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (_isSelectionMode) ...[
-                        _buildSelectionCheckbox(isSelected),
-                        const SizedBox(width: 14),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (_isSelectionMode) ...[
+                    _buildSelectionCheckbox(isSelected),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.only(
+                            right: !_isSelectionMode ? 36 : 0,
+                          ),
+                          child: Text(
+                            subjectHeaderText,
+                            textAlign: TextAlign.left,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleMedium?.copyWith(
+                              color: _darkGrayColor,
+                              fontFamily: 'Poppins',
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
                           children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    formattedSubjectHeader,
-                                    textAlign: TextAlign.left,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.clip,
-                                    style: textTheme.titleMedium?.copyWith(
-                                      color: _darkGrayColor,
-                                      fontFamily: 'Poppins',
+                            Flexible(
+                              child: RichText(
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.clip,
+                                text: TextSpan(
+                                  style: baseDetailStyle,
+                                  children: [
+                                    const TextSpan(
+                                      text: 'Instructor: ',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    TextSpan(text: formattedInstructor),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            RichText(
+                              textAlign: TextAlign.right,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.clip,
+                              text: TextSpan(
+                                style: baseDetailStyle,
+                                children: [
+                                  const TextSpan(
+                                    text: 'Day: ',
+                                    style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                if (!_isSelectionMode)
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(8),
-                                    onTap: () {
-                                      _removeFilterDropdownOverlay();
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => ClassFormScreen(
-                                            existingClass: item,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(2),
-                                      child: Icon(
-                                        Icons.edit,
-                                        size: 24,
-                                        color: colorScheme.primary,
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  const SizedBox(height: 28),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Flexible(
-                                  child: RichText(
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.clip,
-                                    text: TextSpan(
-                                      style: baseDetailStyle,
-                                      children: [
-                                        const TextSpan(
-                                          text: 'Instructor: ',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        TextSpan(text: formattedInstructor),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                RichText(
-                                  textAlign: TextAlign.right,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.clip,
-                                  text: TextSpan(
-                                    style: baseDetailStyle,
-                                    children: [
-                                      const TextSpan(
-                                        text: 'Day: ',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      TextSpan(text: item.dayOfWeek),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Flexible(
-                                  child: RichText(
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.clip,
-                                    text: TextSpan(
-                                      style: baseDetailStyle,
-                                      children: [
-                                        const TextSpan(
-                                          text: 'Time: ',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        TextSpan(
-                                          text:
-                                              '${item.startTime} - ${item.endTime}',
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                RichText(
-                                  textAlign: TextAlign.right,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.clip,
-                                  text: TextSpan(
-                                    style: baseDetailStyle,
-                                    children: [
-                                      const TextSpan(
-                                        text: 'Room: ',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      TextSpan(text: formattedRoom),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                                  TextSpan(text: item.dayOfWeek),
+                                ],
+                              ),
                             ),
                           ],
                         ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Flexible(
+                              child: RichText(
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.clip,
+                                text: TextSpan(
+                                  style: baseDetailStyle,
+                                  children: [
+                                    const TextSpan(
+                                      text: 'Time: ',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text:
+                                          '${item.startTime} - ${item.endTime}',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            RichText(
+                              textAlign: TextAlign.right,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.clip,
+                              text: TextSpan(
+                                style: baseDetailStyle,
+                                children: [
+                                  const TextSpan(
+                                    text: 'Room: ',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  TextSpan(text: formattedRoom),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (!_isSelectionMode)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    _removeFilterDropdownOverlay();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ClassFormScreen(
+                          existingClass: item,
+                        ),
                       ),
-                    ],
+                    );
+                  },
+                  child: SizedBox(
+                    width: 36,
+                    height: 40,
+                    child: Center(
+                      child: _buildEditIconWithShadow(colorScheme.primary),
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -1470,7 +1494,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: const [
                 BoxShadow(
-                  color: _headerAzureColor,
+                  color: _filterButtonShadowColor,
                   offset: Offset(0, 5),
                   blurRadius: 0,
                 ),
@@ -1479,8 +1503,8 @@ class _TimetableScreenState extends State<TimetableScreen> {
             child: FloatingActionButton(
               heroTag: 'filter_timetable_fab',
               onPressed: _toggleFilterDropdown,
-              backgroundColor: _headerDividerBlue,
-              foregroundColor: _headerAzureColor,
+              backgroundColor: _headerAzureColor,
+              foregroundColor: Colors.white,
               elevation: 0,
               focusElevation: 0,
               hoverElevation: 0,
@@ -1491,7 +1515,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
               child: const Icon(
                 Icons.filter_alt,
                 size: 34,
-                color: _headerAzureColor,
+                color: Colors.white,
               ),
             ),
           ),
