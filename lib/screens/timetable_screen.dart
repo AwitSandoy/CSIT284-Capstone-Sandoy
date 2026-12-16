@@ -51,6 +51,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
   final RealtimeDatabaseService _databaseService = RealtimeDatabaseService();
   final LayerLink _filterDropdownLink = LayerLink();
   final GlobalKey _filterButtonKey = GlobalKey();
+  final ScrollController _portraitScrollController = ScrollController();
   OverlayEntry? _filterDropdownEntry;
   bool _isFilterDropdownOpen = false;
   late final Set<String> _selectedFilterDays;
@@ -71,6 +72,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
   @override
   void dispose() {
     _removeFilterDropdownOverlay(notifyState: false);
+    _portraitScrollController.dispose();
     _timetableZoomController.dispose();
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
@@ -724,7 +726,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
         final dayColWidth = ((innerWidth - timeAxisWidth) / activeDays.length)
             .clamp(24.0, double.infinity);
         const Color gridLineColor = Color(0xFFE5EAEF);
+        const Color activeDayOutlineColor = _headerAzureColor;
         const Color axisTextColor = Color(0xFF6B7280);
+        final todayName = _getDefaultFilterDay();
+        final activeDayIndex = activeDays.indexOf(todayName);
         return InteractiveViewer(
           transformationController: _timetableZoomController,
           minScale: 1.0,
@@ -770,7 +775,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                           children: [
                             const SizedBox(width: timeAxisWidth),
                             ...activeDays.map((day) {
-                              final isToday = day == _getDefaultFilterDay();
+                              final isToday = day == todayName;
                               return Container(
                                 width: dayColWidth,
                                 height: dayHeaderHeight,
@@ -880,6 +885,34 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                 ),
                               );
                             }),
+                            if (activeDayIndex >= 0)
+                              Positioned(
+                                left: timeAxisWidth +
+                                    (activeDayIndex * dayColWidth),
+                                top: 0,
+                                bottom: 0,
+                                width: dayColWidth,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    decoration: const BoxDecoration(
+                                      border: Border(
+                                        left: BorderSide(
+                                          color: activeDayOutlineColor,
+                                          width: 1.5,
+                                        ),
+                                        right: BorderSide(
+                                          color: activeDayOutlineColor,
+                                          width: 1.5,
+                                        ),
+                                        bottom: BorderSide(
+                                          color: activeDayOutlineColor,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ...visibleClasses.map((item) {
                               final range = parsedRanges[item.id];
                               final dayIndex =
@@ -1165,13 +1198,13 @@ class _TimetableScreenState extends State<TimetableScreen> {
   Widget _buildEditIconWithShadow(Color primaryPencilColor) {
     const double editIconSize = 32;
     return SizedBox(
-      width: editIconSize,
+      width: editIconSize + 4,
       height: editIconSize + 4,
       child: Stack(
         alignment: Alignment.topLeft,
         children: [
           Transform.translate(
-            offset: const Offset(0, 4),
+            offset: const Offset(3.5, 3.5),
             child: const Icon(
               Icons.edit,
               size: editIconSize,
@@ -1242,15 +1275,6 @@ class _TimetableScreenState extends State<TimetableScreen> {
                 ),
               ),
             ),
-            if (_isSelectionMode)
-              Positioned.fill(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => _toggleSelection(item.id),
-                  ),
-                ),
-              ),
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: 16,
@@ -1404,12 +1428,20 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     );
                   },
                   child: SizedBox(
-                    width: 36,
+                    width: 40,
                     height: 40,
                     child: Center(
                       child: _buildEditIconWithShadow(colorScheme.primary),
                     ),
                   ),
+                ),
+              ),
+            if (_isSelectionMode)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _toggleSelection(item.id),
+                  child: const SizedBox.expand(),
                 ),
               ),
           ],
@@ -1845,6 +1877,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                 );
                               }
                               return ListView.builder(
+                                key: const PageStorageKey<String>(
+                                  'timetable_portrait_list',
+                                ),
+                                controller: _portraitScrollController,
                                 padding:
                                     const EdgeInsets.fromLTRB(12, 12, 12, 290),
                                 itemCount: filteredClasses.length,
