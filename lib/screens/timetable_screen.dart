@@ -1394,8 +1394,38 @@ class _TimetableScreenState extends State<TimetableScreen> {
     );
   }
 
+  Widget _buildSelectionCountBadge(int count) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: _darkGrayColor,
+          width: 1.5,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        '$count',
+        maxLines: 1,
+        softWrap: false,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: _darkGrayColor,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
+
   Widget _buildFloatingActionControls(List<ClassSchedule> filteredClasses) {
-    final hasSelection = _selectedIds.isNotEmpty;
+    final selectedCount = _selectedIds.length;
+    final hasSelection = selectedCount > 0;
     const buttonGap = 14.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1510,45 +1540,56 @@ class _TimetableScreenState extends State<TimetableScreen> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: _darkGrayColor,
-                        offset: Offset(0, 5),
-                        blurRadius: 0,
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: _darkGrayColor,
+                            offset: Offset(0, 5),
+                            blurRadius: 0,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: SizedBox(
-                    height: 46,
-                    child: FilledButton.icon(
-                      onPressed: hasSelection
-                          ? () => _confirmDeleteSelected(filteredClasses)
-                          : null,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _lightGrayColor,
-                        foregroundColor: _darkGrayColor,
-                        disabledBackgroundColor:
-                            _lightGrayColor.withValues(alpha: 0.65),
-                        disabledForegroundColor:
-                            _darkGrayColor.withValues(alpha: 0.55),
-                        elevation: 0,
-                        shadowColor: Colors.transparent,
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        textStyle: const TextStyle(
-                          fontFamily: 'Poppins',
-                          fontWeight: FontWeight.w600,
+                      child: SizedBox(
+                        height: 46,
+                        child: FilledButton.icon(
+                          onPressed: hasSelection
+                              ? () => _confirmDeleteSelected(filteredClasses)
+                              : null,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _lightGrayColor,
+                            foregroundColor: _darkGrayColor,
+                            disabledBackgroundColor:
+                                _lightGrayColor.withValues(alpha: 0.65),
+                            disabledForegroundColor:
+                                _darkGrayColor.withValues(alpha: 0.55),
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            textStyle: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          icon: const Icon(Icons.delete, size: 22),
+                          label: const Text('Delete'),
                         ),
                       ),
-                      icon: const Icon(Icons.delete, size: 22),
-                      label: const Text('Delete'),
                     ),
-                  ),
+                    if (hasSelection)
+                      Positioned(
+                        top: -9,
+                        left: -9,
+                        child: _buildSelectionCountBadge(selectedCount),
+                      ),
+                  ],
                 ),
               ],
             ),
